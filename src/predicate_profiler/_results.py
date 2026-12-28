@@ -68,6 +68,7 @@ class Results:
     def __init__(self, name: str, formula: Formula, tree: Tree | None, item: Any):
         self._name = name
         self._formula = formula
+        self._parts = formula.root.parts
         self._tree = tree
         self._item = item
         self._known: list[bool | None] = [None] * len(formula.checks)
@@ -146,7 +147,7 @@ class Results:
         self._tree = tree
         if isinstance(tree, Ask) and self._can_run(tree.check):
             return tree.check
-        for part in self._formula.root.parts:
+        for part in self._parts:
             for i in part.checks if whole_groups else part.open_checks(self._known):
                 if self._can_run(i):
                     return i
@@ -166,10 +167,10 @@ class Checks:
     def __init__(self, parts: Sequence[Predicate], name: str | None = None):
         self.parts = tuple(parts)
         self.__name__ = name or "checks"
-        self._formula = Formula(self.grouped(all))
+        self.formula = Formula(self.grouped(all))
 
     def __call__(self, item: Any) -> Results:
-        return Results(self.__name__, self._formula, None, item)
+        return Results(self.__name__, self.formula, None, item)
 
     def grouped(self, decide: Decide) -> Group:
         return Group(self.parts, decisive=decisive_result(decide), name=self.__name__)

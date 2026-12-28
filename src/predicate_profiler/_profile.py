@@ -10,7 +10,6 @@ from time import perf_counter
 from typing import Any
 
 from predicate_profiler._checks import Group, dependencies_of, name_of
-from predicate_profiler._plan import Plan
 from predicate_profiler._report import duration, table
 from predicate_profiler._results import Checks, Decide, decisive_result
 
@@ -157,7 +156,15 @@ class Recording:
                         )
         return sorted(found, key=lambda r: -abs(r.fail_rate - r.usual_fail_rate))
 
-    def best_order(self) -> tuple[int, ...]:
+    def raises_more(self, order: Sequence[int]) -> bool:
+        """Whether this order raises an error on an input where the written one does not."""
+        written = range(len(self.group.checks))
+        return any(
+            self._raises(results, order) and not self._raises(results, written)
+            for results in self.patterns
+        )
+
+    def best_order(self, *, max_exact: int = MAX_EXACT_CHECKS) -> tuple[int, ...]:
         """The fastest order that respects dependencies and raises no new errors."""
         size = len(self.group.checks)
         written = tuple(range(size))
@@ -178,7 +185,7 @@ class Recording:
                     settled += self.counts[results]
             return spent, settled
 
-        order = _exact(size, step) if size <= MAX_EXACT_CHECKS else _greedy(size, step)
+        order = _exact(size, step) if size <= max_exact else _greedy(size, step)
         if order is None or self.total_seconds(order) >= self.total_seconds(written):
             return written
         return order
@@ -287,7 +294,7 @@ def record(group: Group, samples: Iterable[Any]) -> Recording:
     for item in samples:
         results = [SKIPPED] * len(group.checks)
         seconds = [0.0] * len(group.checks)
-        for i in _shuffled(recording.needs, rng):
+        for i in shuffled(recording.needs, rng):
             predicate = group.checks[i]
             if any(results[j] != UNDECIDED for j in recording.needs[i]):
                 continue
@@ -302,7 +309,7 @@ def record(group: Group, samples: Iterable[Any]) -> Recording:
     return recording
 
 
-def _shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
+def shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
     """A random order in which every check comes after the ones it needs."""
     order: list[int] = []
     waiting = list(range(len(needs)))
@@ -334,9 +341,12 @@ class Comparison:
 
 
 def compare(
-    decide: Decide, current: Checks | Plan, other: Checks | Plan, samples: Iterable[Any]
+    decide: Decide,
+    current: Callable[[Any], Iterable[object]],
+    other: Callable[[Any], Iterable[object]],
+    samples: Iterable[Any],
 ) -> Comparison:
-    """Time two orders or plans as they run in production, stopping early.
+    """Time two versions of the same checks as they run in production, stopping early.
 
     Each input goes to only one of the two, in turn, so that neither profits
     from work the other has already done for the same input.

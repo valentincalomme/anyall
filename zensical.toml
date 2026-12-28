@@ -1,7 +1,7 @@
 # Docs site: `just docs` builds it, `just serve-docs` shows it.
 [project]
 site_name = "predicate-profiler"
-site_description = "Explain your checks, and find the cheapest way to run them."
+site_description = "Hobby project: find a good order for the checks in all and any."
 docs_dir = "docs"
 watch = ["tests/usage"]
 nav = [
@@ -9,6 +9,7 @@ nav = [
   { "Profile your checks" = "guide.md" },
   { "Plan paid and slow checks" = "plans.md" },
   { "Fan out or wait" = "async.md" },
+  { "Self-tuning" = "self-tuning.md" },
   { "How it works" = "how-it-works.md" },
   { "Results" = "results.md" },
   { "Reference" = "reference.md" },

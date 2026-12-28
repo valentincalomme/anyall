@@ -1,0 +1,321 @@
+"""Checks that keep measuring themselves and change their own order."""
+
+from __future__ import annotations
+
+import logging
+import random
+from collections import deque
+from collections.abc import Sequence
+from dataclasses import dataclass
+from threading import Lock
+from time import monotonic, perf_counter
+from typing import Any, Literal
+
+from predicate_profiler._checks import cost_of
+from predicate_profiler._formula import Node
+from predicate_profiler._profile import (
+    DECIDED,
+    RAISED,
+    SKIPPED,
+    UNDECIDED,
+    Profile,
+    Recording,
+    shuffled,
+)
+from predicate_profiler._report import duration
+from predicate_profiler._results import Checks, Decide, Results
+
+logger = logging.getLogger("predicate_profiler")
+
+MIN_SAMPLES = 50
+"""Explored inputs needed before the order may change."""
+
+ESTIMATE_EVERY = 10
+"""Explored inputs between two estimates of what exploring costs."""
+
+MAX_RATE = 0.1
+"""Highest share of inputs to explore, even if exploring adds almost nothing."""
+
+MAX_EXACT_CHECKS = 7
+"""Above this many checks a heuristic picks the order, as the search delays an input."""
+
+
+@dataclass(frozen=True)
+class Observation:
+    """The result and the time or cost of every check on one explored input."""
+
+    at: float
+    results: tuple[int, ...]
+    spent: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class TuningInfo:
+    """What self-tuning has done so far. Print it for a summary."""
+
+    inputs: int
+    explored: int
+    changes: int
+    """How often the order changed."""
+    explore_rate: float
+    """Share of inputs that is explored now."""
+    extra: float
+    """What exploring adds, as a share of what the checks take without it."""
+    profile: Profile
+    """The statistics that are kept now, with the order in use."""
+    minimise: Literal["time", "cost"]
+
+    def __str__(self) -> str:
+        profile = self.profile
+
+        def amount(value: float) -> str:
+            return duration(value) if self.minimise == "time" else f"cost {value:.4g}"
+
+        return "\n".join(
+            [
+                f"{self.inputs:,} inputs, {self.explored:,} explored "
+                f"(now {self.explore_rate:.1%}, adding {self.extra:.1%})",
+                f"written order  {amount(profile.current_seconds)}",
+                f"order in use   {amount(profile.best_seconds)}  "
+                f"({self.changes} changes, {profile.recording.samples} explored inputs kept)",
+                "",
+                f"in use: {profile.best!r}",
+            ]
+        )
+
+
+class TunedResults(Results):
+    """Results in the order that is in use, with the same answer as the written order."""
+
+    def __init__(self, tuned: TunedChecks, item: Any, *, explore: bool):
+        checks = tuned.checks
+        super().__init__(checks.__name__, checks.formula, None, item)
+        self._tuned = tuned
+        self._order = tuned.order
+        self._parts = tuple(self._formula.root.parts[p] for p in self._order)
+        self._explore = explore
+
+    def _settle_next(self) -> bool:
+        if self._explore:
+            self._explore = False
+            if not any(value is not None for value in self._known):
+                self._explore_all()
+                return bool(self._values)
+        return super()._settle_next()
+
+    def _run(self, i: int) -> None:
+        try:
+            super()._run(i)
+        except Exception as error:
+            # The written order may have stopped at an earlier check, and so never
+            # have raised this. Run those checks to give the answer it would give.
+            raised = error
+        else:
+            return
+        self._errors[i] = raised
+        if not self._written_order_stops_before(self._formula.top_part[i]):
+            raise raised
+
+    def _written_order_stops_before(self, failing: Node) -> bool:
+        decisive = self._tuned.decisive
+        for part in self._formula.root.parts:
+            if part is failing:
+                return False
+            while part.value(self._known) is None:
+                ready = [i for i in part.open_checks(self._known) if self._can_run(i)]
+                if not ready:
+                    return False
+                super()._run(ready[0])
+            if part.value(self._known) is decisive:
+                return True
+        return False
+
+    def _explore_all(self) -> None:
+        """Run every check, in random order, and hand the observation to the tuner."""
+        tuned, parts = self._tuned, self._formula.root.parts
+        results = [SKIPPED] * len(parts)
+        spent = [0.0] * len(parts)
+        for p in shuffled(tuned.needs, tuned.random):
+            if all(results[q] == UNDECIDED for q in tuned.needs[p]):
+                results[p], spent[p] = self._observe(parts[p])
+        self._errors = dict(sorted(self._errors.items()))
+        for p in self._order:
+            if results[p] == RAISED:
+                if DECIDED in results[:p]:
+                    self._values.append(tuned.decisive)
+                break
+            if results[p] != SKIPPED:
+                self._values.append((results[p] == DECIDED) is tuned.decisive)
+        tuned.learn(Observation(monotonic(), tuple(results), tuple(spent)))
+
+    def _observe(self, part: Node) -> tuple[int, float]:
+        spent = 0.0
+        by_time = self._tuned.minimise == "time"
+        while (value := part.value(self._known)) is None:
+            i = next(i for i in part.open_checks(self._known) if self._can_run(i))
+            predicate = self._formula.checks[i]
+            start = perf_counter()
+            try:
+                self._known[i] = bool(predicate(self._item))
+            except Exception as error:
+                self._errors[i] = error
+            spent += perf_counter() - start if by_time else cost_of(predicate)
+            if i in self._errors:
+                return RAISED, spent
+        return (DECIDED if value is self._tuned.decisive else UNDECIDED), spent
+
+
+class TunedChecks:
+    """Checks that change their own order. Call it with an input, like `Checks`."""
+
+    def __init__(
+        self,
+        decide: Decide,
+        checks: Checks,
+        *,
+        explore: float,
+        window: int,
+        expire_after: float | None,
+        min_gain: float,
+        minimise: Literal["time", "cost"],
+    ):
+        if not 0 <= explore <= 1:
+            raise ValueError("explore must be from 0 to 1")
+        if window < MIN_SAMPLES:
+            raise ValueError(f"window must be at least {MIN_SAMPLES}")
+        if minimise not in ("time", "cost"):
+            raise ValueError('minimise must be "time" or "cost"')
+        self.checks = checks
+        self.__name__ = checks.__name__
+        self.minimise = minimise
+        self.random = random.Random()
+        self._group = checks.grouped(decide)
+        if minimise == "cost" and not any(cost_of(c) for c in checks.formula.checks):
+            raise ValueError('no check has a cost; set one with @check(cost=...), or use "time"')
+        self.decisive = self._group.decisive
+        self.needs = Recording(self._group).needs
+        self._explore = explore
+        self._expire_after = expire_after
+        self._min_gain = min_gain
+        self._observed: deque[Observation] = deque(maxlen=window)
+        self._search_every = max(1, window // 10)
+        self._lock = Lock()
+        self._start_over()
+
+    def _start_over(self) -> None:
+        self.order = tuple(range(len(self._group.checks)))
+        """Positions of the checks, in the order that is in use."""
+        self._observed.clear()
+        self._rate = min(self._explore, MAX_RATE)
+        self._extra = 0.0
+        self._learning = 0.0
+        """Seconds spent on statistics and searches, which count as exploring too."""
+        self._inputs = self._explored = self._changes = 0
+
+    def __call__(self, item: Any) -> TunedResults:
+        self._inputs += 1
+        return TunedResults(self, item, explore=self.random.random() < self._rate)
+
+    def reset(self) -> None:
+        """Forget all statistics and go back to the written order."""
+        with self._lock:
+            self._start_over()
+
+    def info(self) -> TuningInfo:
+        """What it has done so far, and the statistics it keeps now."""
+        with self._lock:
+            self._drop_expired()
+            return TuningInfo(
+                inputs=self._inputs,
+                explored=self._explored,
+                changes=self._changes,
+                explore_rate=self._rate,
+                extra=self._rate * self._extra,
+                profile=Profile(self._recording(), self.order),
+                minimise=self.minimise,
+            )
+
+    def learn(self, observation: Observation) -> None:
+        start = perf_counter()
+        with self._lock:
+            self._observed.append(observation)
+            self._explored += 1
+            self._drop_expired()
+            if self._explored % self._search_every == 0 and len(self._observed) >= MIN_SAMPLES:
+                self._choose_order()
+            if self._explored % ESTIMATE_EVERY == 0:
+                self._limit_exploring()
+            self._learning += perf_counter() - start
+
+    def _drop_expired(self) -> None:
+        if self._expire_after is not None:
+            oldest = monotonic() - self._expire_after
+            while self._observed and self._observed[0].at < oldest:
+                self._observed.popleft()
+
+    def _recording(self) -> Recording:
+        recording = Recording(self._group)
+        for observation in self._observed:
+            recording.add(observation.results, observation.spent)
+        return recording
+
+    def _choose_order(self) -> None:
+        recording = self._recording()
+        order = recording.best_order(max_exact=MAX_EXACT_CHECKS)
+        now, then = recording.total_seconds(self.order), recording.total_seconds(order)
+        if then < now * (1 - self._min_gain) or recording.raises_more(self.order):
+            self.order = order
+            self._changes += 1
+            logger.info("%s now runs as %r", self.__name__, Profile(recording, order).best)
+
+    def _limit_exploring(self) -> None:
+        """Explore as often as the allowed extra time or cost permits."""
+        usual = sum(self._spent_without_exploring(o) for o in self._observed)
+        extra = sum(sum(o.spent) for o in self._observed) - usual
+        if self.minimise == "time":
+            extra += len(self._observed) * self._learning / self._explored
+        self._extra = extra / usual if usual else 0.0
+        allowed = self._explore * usual / extra if extra > 0 else MAX_RATE
+        self._rate = min(allowed, MAX_RATE) if self._explore else 0.0
+
+    def _spent_without_exploring(self, observation: Observation) -> float:
+        spent = 0.0
+        for p in self.order:
+            spent += observation.spent[p]
+            if observation.results[p] != UNDECIDED:
+                break
+        return spent
+
+    def __repr__(self) -> str:
+        parts: Sequence[Any] = self._group.checks
+        return f"self_tuning({Checks([parts[p] for p in self.order])!r})"
+
+
+def self_tuning(
+    decide: Decide,
+    checks: Checks,
+    *,
+    explore: float = 0.02,
+    window: int = 200,
+    expire_after: float | None = None,
+    min_gain: float = 0.05,
+    minimise: Literal["time", "cost"] = "time",
+) -> TunedChecks:
+    """Let checks measure themselves in use, and change their own order.
+
+    Most inputs run as usual and are not measured. A few are explored: every
+    check runs, in random order, so that later checks are observed too.
+
+    `explore` limits what that may add, as a share of the usual time or cost.
+    `window` is how many explored inputs to remember. `expire_after` forgets
+    them after that many seconds.
+    """
+    return TunedChecks(
+        decide,
+        checks,
+        explore=explore,
+        window=window,
+        expire_after=expire_after,
+        min_gain=min_gain,
+        minimise=minimise,
+    )

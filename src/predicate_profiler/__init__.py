@@ -1,4 +1,4 @@
-"""Combine checks, explain their results, and find the cheapest way to run them."""
+"""Measure and explain the checks in `all` and `any`, and find a good order for them."""
 
 from predicate_profiler._async import (
     AsyncChecks,
@@ -20,6 +20,7 @@ from predicate_profiler._profile import (
     profile,
 )
 from predicate_profiler._results import Checks, Explanation, Results, checks
+from predicate_profiler._tuning import TunedChecks, TuningInfo, self_tuning
 
 __all__ = [
     "AsyncChecks",
@@ -35,6 +36,8 @@ __all__ = [
     "Profile",
     "Relation",
     "Results",
+    "TunedChecks",
+    "TuningInfo",
     "Usage",
     "all_of",
     "any_of",
@@ -48,5 +51,6 @@ __all__ = [
     "compare",
     "plan",
     "profile",
+    "self_tuning",
     "together",
 ]

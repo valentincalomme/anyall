@@ -32,7 +32,7 @@ Use the headings Added, Changed, Deprecated, Removed and Fixed for the stable pa
 ## Releasing
 
 1. On a branch, run `just release 0.2.0`. It sets the version and moves the "Unreleased" changes under it. Merge that branch into `main`.
-2. Tag the merge commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. **This publishes the release.** A version on PyPI can be hidden, but never replaced.
+2. Tag the merge commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. Or make a release with that tag on GitHub's [releases page](https://github.com/valentincalomme/anyall/releases/new), which also works from a phone. **This publishes the release.** A version on PyPI can be hidden, but never replaced.
 3. The `release` workflow checks that the tag is on `main` and matches the version, the changelog and the repository. It runs CI on every supported Python version, publishes to PyPI, and creates the GitHub release with the text from the changelog.
 4. Start the next version on `main`: `uv version 0.3.0.dev0`.
 

@@ -80,6 +80,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ contains(github.ref_name, 'rc') }}
-        run: >-
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag
-          --title "$TAG" --notes-file notes/notes.md --prerelease="$PRERELEASE"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # If the tag was made on GitHub's releases page, the release is already there.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file notes/notes.md --prerelease="$PRERELEASE"
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes/notes.md --prerelease="$PRERELEASE"
+          fi

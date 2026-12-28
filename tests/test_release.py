@@ -76,3 +76,11 @@ def test_links_to_files_in_the_repository_work() -> None:
     files = re.findall(r"github\.com/valentincalomme/anyall/blob/main/([^)#]+)", text)
     assert files
     assert [file for file in files if not (ROOT / file).is_file()] == []
+
+
+def test_the_example_in_the_readme_works(capsys: pytest.CaptureFixture[str]) -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    (code,) = re.findall(r"^```python\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
+    (output,) = re.findall(r"^```text\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
+    exec(code, {})
+    assert capsys.readouterr().out == output

@@ -26,58 +26,24 @@ The order of checks is usually far down the list of things to optimise. Before y
 
 In the [measurements](results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
 
-## Define your checks once
-
-A check is a function that takes one input. Calling `checks(...)` with an input gives an iterable of results for `all` or `any`. Each check only runs when its result is asked for.
+In short:
 
 ```python
---8<-- "tests/usage/test_orders.py:define"
+--8<-- "tests/usage/test_start.py:define"
 ```
 
-## Explain an answer
+`all(valid(user))` gives the answer, and `valid(user).explain()` shows what every check returned.
 
-`all` stops at the first failure. `explain` runs the checks that are left and shows every result. No check runs twice.
+## Where to go
 
-```python
---8<-- "tests/usage/test_explaining.py:explain"
-```
+| You want to | Read |
+| --- | --- |
+| try it in five minutes | [Getting started](start.md) |
+| learn all of it with one example | [Tutorial](tutorial.md) |
+| solve something specific | [Common patterns](patterns.md) |
+| use it in code you already have | [Move to checks](migrate.md) |
+| look up a function or an attribute | [Reference](reference.md) |
+| know how it finds an order | [How it works](how-it-works.md) |
+| see what was measured, also without any gain | [Results](results.md) |
 
-## Ask for a better order
-
-Say whether you use `all` or `any`, because the best order for one is often a bad order for the other.
-
-```python
---8<-- "tests/usage/test_orders.py:profile"
-```
-
-With these 100 orders, the report looks like this:
-
-```text
-order_checks: 3 checks for all, 100 samples
-
-check             mean  fails  time/fails
-has_lines      0.79 µs  20.0%     3.93 µs
-in_stock       1.09 ms  40.0%     2.73 ms
-address_valid  4.10 ms   0.0%       never
-
-current order  4.16 ms
-best order     2.51 ms  (40% less time)
-
-suggested: checks(has_lines, in_stock, address_valid)
-
-related checks
-  when in_stock fails, has_lines fails 0% of the time (20% overall, 40 inputs)
-  when in_stock passes, has_lines fails 33% of the time (20% overall, 60 inputs)
-```
-
-The package never changes the order by itself, unless you turn on [self-tuning](self-tuning.md). You copy the suggested line into your code, so the change shows up in review like any other.
-
-- [Move to checks](migrate.md): find conditions where the order may matter, and move them if you want to.
-- [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
-- [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
-- [Fan out or wait](async.md): async checks, one by one or together.
-- [Self-tuning](self-tuning.md): follow changes in speed while your code runs.
-- [Use results as data](data.md): dicts and JSON for analysis and other systems.
-- [How it works](how-it-works.md): how the best order and the best plan are found.
-- [Results](results.md): what was measured, including the cases without any gain.
-- [Reference](reference.md): all public names.
+The guides go deeper into one subject each: [profiling](guide.md), [plans](plans.md), [async checks](async.md), [self-tuning](self-tuning.md) and [results as data](data.md).

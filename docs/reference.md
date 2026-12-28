@@ -1,79 +1,136 @@
 # Reference
 
-## `checks`
+This page describes every public name in `anyall` and `anyall.aio`. For an introduction, see the [tutorial](tutorial.md).
+
+These words have the same meaning everywhere:
+
+- A **check** is a function that takes one input. Its result counts as passed if it is true in Python. It must not change anything.
+- **`decide`** is the builtin `all` or `any`, whichever you pass the results to.
+- **`samples`** is a list, or another iterable, of inputs that look like those in production.
+- **Times** are in seconds. **Shares**, such as `saving` and `gain`, are from 0 to 1.
+
+Attributes that are not on this page are internal and can change without notice.
+
+## Define checks
+
+### `checks`
 
 `checks(*parts, name=None)`
 
-Defines checks once, in the order to run them, and returns `Checks`. `name` is shown in reports.
+Puts checks together, in the order to run them.
 
-## `Checks`
+| Argument | Meaning |
+| --- | --- |
+| `parts` | functions, or groups made with `some` or `every` |
+| `name` | shown in reports, `"checks"` by default |
 
-Call it with an input to get `Results`. `parts` holds the checks in order.
+Returns [`Checks`](#checks_1). Raises `ValueError` if a check appears twice or comes before one it relies on, and `TypeError` if a check is async.
 
-## `Results`
+### `Checks`
 
-An iterable with `True` or `False` for each check. Pass it to `all` or `any`. A check runs when its result is asked for, and never twice. A check that raises an error raises it here too. Printing the results shows what ran so far, without running anything.
-
-`explain()` runs the checks that are left and returns an `Explanation`.
-
-## `Explanation`
-
-What each check returned. Print it to see everything.
+Call it with an input to get [`Results`](#results). Calling it does not run anything yet. It does not depend on the input, so define it once and use it everywhere, also from several threads.
 
 | Attribute | Meaning |
 | --- | --- |
-| `failed` | names of the checks that failed or raised an error |
-| `parts` | an `Explanation` for each check, and for each part of a nested check |
+| `parts` | the checks, in order |
+
+### `Results`
+
+The results for one input. This is an iterable with `True` or `False` for each check, to pass to `all` or `any`.
+
+- A check runs when its result is asked for, and never twice.
+- If a check raises an error, iterating raises it too.
+- `bool(results)` raises `TypeError`, so that a forgotten `all` does not go unnoticed.
+- Printing shows what ran so far, without running anything.
+
+| Method | Meaning |
+| --- | --- |
+| `explain()` | runs the checks that have no result yet, and returns an [`Explanation`](#explanation) |
+
+### `Explanation`
+
+What each check returned for one input. Print it to see everything.
+
+| Attribute | Meaning |
+| --- | --- |
+| `failed` | names of the single checks that failed or raised an error |
+| `parts` | an `Explanation` for each check, and for each part of a group |
 | `name` | name of the check |
-| `passed` | `True`, `False`, or `None` if it did not run or raised an error |
-| `error` | the error it raised, if any |
+| `passed` | `True`, `False`, or `None` if it was skipped or raised an error |
+| `error` | the error it raised, or `None` |
 | `status` | `"passed"`, `"failed"`, `"error"` or `"skipped"` |
 
-`dict(messages=False)` and `json(indent=None, messages=False)` return it [as data](data.md). `Profile`, `Plan`, `aio.Plan`, `Comparison` and `TuningInfo` have `dict()` and `json(indent=None)` too.
+A check is skipped if a check that it relies on did not pass. On the outer explanation, `passed` is always `None`, because it does not know if you use `all` or `any`.
 
-## `check`
+| Method | Meaning |
+| --- | --- |
+| `dict(messages=False)` | [plain data](data.md), with the text of errors if `messages` is true |
+| `json(indent=None, messages=False)` | the same as JSON |
 
-`@check` or `@check(after=other, cost=0.0)`
+### `check`
 
-Adds details to a check. The function itself is returned unchanged. `after` takes one check or several that must have passed before this one may run. `cost` is what one call costs, for plans that minimise cost. Functions that need neither work without the decorator.
+`@check` or `@check(after=(), cost=0.0)`
 
-## `some`
+Adds details to a function. The function itself does not change. Checks that need neither work without the decorator.
+
+| Argument | Meaning |
+| --- | --- |
+| `after` | one check, or several, that must have passed before this one may run |
+| `cost` | what one call costs, in any unit, for plans that minimise cost |
+
+### `some`
 
 `some(*checks, name=None)`
 
-One check that passes if any part passes. Use it inside `checks` or `every`.
+One check that passes if any part passes. Use it inside `checks` or `every`. Returns a [`Group`](#group).
 
-## `every`
+### `every`
 
 `every(*checks, name=None)`
 
-One check that passes if every part passes. Use it inside `checks` or `some`.
+One check that passes if every part passes. Use it inside `checks` or `some`. Returns a [`Group`](#group).
 
-## `Group`
+### `Group`
 
-What `some` and `every` return. Call it with an input to get `True` or `False`. `checks` holds its parts in order.
+Call it with an input to get `True` or `False`. It stops as soon as the answer is known.
 
-## `profile`
+| Attribute | Meaning |
+| --- | --- |
+| `checks` | its parts, in order |
+| `kind` | `"some"` or `"every"` |
+
+## Measure
+
+### `profile`
 
 `profile(decide, checks, samples)`
 
-`decide` is `all` or `any`, whichever you use with these checks. Runs every check on every input and returns a `Profile`. A check is skipped on inputs where a check it relies on did not pass.
+Runs every check on every input and finds the fastest order. A check is skipped on inputs where a check that it relies on settled the answer. An error in a check is counted and not raised. The suggested order never raises an error on a sample where the written one does not.
 
-## `Profile`
+Returns a [`Profile`](#profile_1).
+
+### `Profile`
 
 Print it for the report.
 
 | Attribute | Meaning |
 | --- | --- |
-| `best` | the same checks as `Checks` in the suggested order |
-| `before` | predicted mean time per input in the current order, in seconds |
-| `after` | predicted mean time per input in the suggested order, in seconds |
-| `saving` | share of the current time that the suggested order avoids, from 0 to 1 |
-| `relations` | a `Relation` for each pair of checks whose results depend on each other |
-| `stats` | a `CheckStats` for each check, in the current order |
-| `outcomes` | an `Outcome` for every combination of results that was seen |
+| `best` | the same checks as `Checks`, in the suggested order |
+| `before` | predicted mean time per input in the written order |
+| `after` | predicted mean time per input in the suggested order |
+| `saving` | share of the time that the suggested order avoids |
+| `stats` | a [`CheckStats`](#checkstats) for each check, in the written order |
+| `relations` | a [`Relation`](#relation) for each pair of checks whose results depend on each other |
+| `outcomes` | an [`Outcome`](#outcome) for every combination of results that was seen |
+| `order` | the suggested order as positions in the written one |
 
-## `CheckStats`
+| Method | Meaning |
+| --- | --- |
+| `dict()`, `json(indent=None)` | the profile as [data](data.md) |
+
+### `CheckStats`
+
+What was measured for one check. A check settles the answer if it fails with `all`, or passes with `any`.
 
 | Attribute | Meaning |
 | --- | --- |
@@ -84,19 +141,9 @@ Print it for the report.
 | `raised` | number of inputs where it raised an error |
 | `mean` | mean time per run |
 | `rate` | share of runs that settled the answer |
-| `rank` | time per settled answer, lower is better |
+| `rank` | time per settled answer, lower is better. Infinite if it never settled one |
 
-## `Outcome`
-
-Sample inputs on which every check did the same. The lists follow the current order of the checks.
-
-| Attribute | Meaning |
-| --- | --- |
-| `results` | what each check did: `"passed"`, `"failed"`, `"error"` or `"skipped"` |
-| `inputs` | number of inputs |
-| `seconds` | total time of each check on these inputs |
-
-## `Relation`
+### `Relation`
 
 How the result of one check changes what to expect of another.
 
@@ -109,11 +156,43 @@ How the result of one check changes what to expect of another.
 | `usual` | share of all inputs that fail `check` |
 | `inputs` | number of inputs with that result for `given` |
 
-## `plan`
+### `Outcome`
+
+Sample inputs on which every check did the same. The lists follow the written order.
+
+| Attribute | Meaning |
+| --- | --- |
+| `results` | what each check did: `"passed"`, `"failed"`, `"error"` or `"skipped"` |
+| `inputs` | number of inputs |
+| `seconds` | total time of each check on these inputs |
+
+### `compare`
+
+`compare(decide, current, other, samples)`
+
+Times two versions as they run in production. Each input goes to one of the two in turn. `current` and `other` can be `Checks`, a `Plan` or `TunedChecks`.
+
+Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two inputs. Errors in checks are raised.
+
+### `Comparison`
+
+| Attribute | Meaning |
+| --- | --- |
+| `before` | measured mean time per input of `current` |
+| `after` | measured mean time per input of `other` |
+| `saving` | share of the time that `other` avoids, negative if it is slower |
+
+| Method | Meaning |
+| --- | --- |
+| `dict()`, `json(indent=None)` | the comparison as [data](data.md) |
+
+## Plan
+
+### `plan`
 
 `plan(decide, checks, samples, split=None, minimise="time", splits=2, smallest=30, gain=0.05)`
 
-Runs every check on every input and returns a `Plan`.
+Finds which check to run next, given the results so far. Runs every check on every sample. Half of the samples make the plan, and the other half judge it.
 
 | Argument | Meaning |
 | --- | --- |
@@ -121,65 +200,136 @@ Runs every check on every input and returns a `Plan`.
 | `minimise` | `"time"` or `"cost"` |
 | `splits` | most property questions on one path |
 | `smallest` | fewest samples on each side of a property question |
-| `gain` | how much better a more complex plan has to be, from 0 to 1 |
+| `gain` | how much better a more complex plan has to be |
 
-## `Plan`
+Returns a [`Plan`](#plan_2). Raises `ValueError` with fewer than two samples, or if there are too many combinations to search.
 
-Use it like `Checks`. Print it for the report.
+### `Plan`
+
+Call it with an input to get [`Results`](#results), like `Checks`. Print it for the report.
 
 | Attribute | Meaning |
 | --- | --- |
-| `source` | the plan as a Python generator |
-| `saving` | share of the current time or cost that it is expected to avoid |
-| `before` | the `Usage` of the written order |
-| `after` | the `Usage` of the plan, on the same inputs |
+| `source` | the plan as a Python generator, to paste into your code |
+| `saving` | share of the time or cost that it is expected to avoid |
+| `before` | the [`Usage`](#usage) of the written order |
+| `after` | the [`Usage`](#usage) of the plan, on the same inputs |
 | `samples` | number of inputs that `before` and `after` are based on |
+| `minimise` | `"time"` or `"cost"` |
 
-## `Usage`
+| Method | Meaning |
+| --- | --- |
+| `dict()`, `json(indent=None)` | the plan as [data](data.md), with its steps |
 
-Means per input: `seconds`, `cost`, and `runs` with the number of runs of each check.
+### `Usage`
 
-## `aio`
+Means per input.
 
-The module for async checks: `from anyall import aio`. It has its own `checks`, `plan`, `compare`, `all` and `any`.
+| Attribute | Meaning |
+| --- | --- |
+| `seconds` | time |
+| `cost` | cost, in the unit you gave to `check` |
+| `runs` | how often each check ran, in the written order |
 
-## `aio.checks`
+## Self-tune
+
+### `tune`
+
+`tune(decide, checks, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
+
+Lets checks measure themselves in use and change their own order. See [Self-tuning](self-tuning.md) for what that costs.
+
+| Argument | Meaning |
+| --- | --- |
+| `explore` | what exploring may add, as a share of the usual time or cost. 0 turns it off |
+| `window` | how many explored inputs to remember, at least 50 |
+| `ttl` | forget explored inputs after this many seconds |
+| `gain` | how much better a new order has to be |
+| `minimise` | `"time"` or `"cost"` |
+
+Returns [`TunedChecks`](#tunedchecks). Raises `ValueError` if an argument is out of range, or if you minimise cost and no check has one.
+
+### `TunedChecks`
+
+Call it with an input to get [`Results`](#results), like `Checks`. Create it once and keep it, because it holds the statistics. It can be used from several threads.
+
+| Method | Meaning |
+| --- | --- |
+| `info()` | what it did so far, as a [`TuningInfo`](#tuninginfo) |
+| `reset()` | forgets everything and goes back to the written order |
+
+### `TuningInfo`
+
+Print it for a summary.
+
+| Attribute | Meaning |
+| --- | --- |
+| `inputs` | inputs seen |
+| `explored` | how many of them were explored |
+| `changes` | how often the order changed |
+| `rate` | share of inputs that is explored now |
+| `extra` | what exploring adds, as a share of the usual time or cost |
+| `profile` | the statistics kept now, as a [`Profile`](#profile_1) whose `best` is the order in use |
+| `before` | the [`Usage`](#usage) of the written order |
+| `after` | the [`Usage`](#usage) of the order in use |
+| `minimise` | `"time"` or `"cost"` |
+
+| Method | Meaning |
+| --- | --- |
+| `dict()`, `json(indent=None)` | the summary as [data](data.md) |
+
+## Async checks
+
+### `aio`
+
+The module for async checks: `from anyall import aio`. Do not import its `all` and `any` by name, because they would hide the builtins. See [Fan out or wait](async.md).
+
+### `aio.checks`
 
 `aio.checks(*parts, name=None)`
 
-Like `checks`, for checks of which some are async. Returns `aio.Checks`.
+Like [`checks`](#checks), for checks of which some are async. `parts` are functions or `aio.together(...)`. Returns [`aio.Checks`](#aiochecks_1).
 
-## `aio.together`
+### `aio.together`
 
 `aio.together(*checks)`
 
 Runs these checks at the same time, inside `aio.checks`.
 
-## `aio.Checks`
+### `aio.Checks`
 
-Call it with an input to get `aio.Results`. `stages` holds the checks as groups that run after each other, and `checks` holds them all in order.
+Call it with an input to get [`aio.Results`](#aioresults).
 
-## `aio.Results`
+| Attribute | Meaning |
+| --- | --- |
+| `stages` | the checks as groups that run after each other |
+| `checks` | all checks, in order |
 
-The results for one input. Pass it to `aio.all` or `aio.any`. `await results.explain()` runs the checks that have no result yet and returns an `Explanation`.
+### `aio.Results`
 
-## `aio.all`
+The results for one input, to pass to `aio.all` or `aio.any`. A check that finished never runs again.
+
+| Method | Meaning |
+| --- | --- |
+| `await explain()` | runs the checks that have no result yet, and returns an [`Explanation`](#explanation) |
+
+### `aio.all`
 
 `await aio.all(results)`
 
-Like `all`. Stops at the first check that fails and cancels those still running.
+Like `all`. Stops at the first check that fails and cancels those still running. If a check raises an error, it is raised, unless another check already settled the answer.
 
-## `aio.any`
+### `aio.any`
 
 `await aio.any(results)`
 
 Like `any`. Stops at the first check that passes and cancels those still running.
 
-## `aio.plan`
+### `aio.plan`
 
 `await aio.plan(decide, checks, samples, calls=None, cost=None, parallel=None, clients=1, trials=5, gain=0.05)`
 
-Finds the fastest way to run the checks within the limits, and returns an `aio.Plan`. `decide` is `all` or `any`.
+Finds the fastest way to run the checks within the limits. `decide` is the builtin `all` or `any`.
 
 | Argument | Meaning |
 | --- | --- |
@@ -188,69 +338,51 @@ Finds the fastest way to run the checks within the limits, and returns an `aio.P
 | `parallel` | most checks at the same time |
 | `clients` | how many inputs to handle at once while timing |
 | `trials` | how many options to run for real, or 0 to trust the prediction |
-| `gain` | how much faster a new way has to be, from 0 to 1 |
+| `gain` | how much faster a new way has to be |
 
-## `aio.Plan`
+Returns an [`aio.Plan`](#aioplan_1). Raises `ValueError` with fewer than two samples, with more than seven checks, or if nothing fits the limits.
+
+### `aio.Plan`
 
 Print it for the report.
 
 | Attribute | Meaning |
 | --- | --- |
 | `best` | the same checks as `aio.Checks`, run in the suggested way |
-| `saving` | share of the current time that it avoids |
+| `saving` | share of the time that it avoids |
 | `decide` | `"all"` or `"any"` |
-| `before` | the `Option` for the way you wrote them |
-| `after` | the `Option` for `best` |
-| `options` | every `Option` that was considered worthwhile, from the fewest calls to the fastest prediction |
+| `before` | the [`aio.Option`](#aiooption) for the way you wrote them |
+| `after` | the [`aio.Option`](#aiooption) for `best` |
+| `options` | the options that were considered, from the fewest calls to the fastest prediction |
 | `samples` | number of inputs that the figures are based on |
 
-## `aio.Option`
-
-One way to run the checks, with means per input: `calls`, `cost`, `predicted` seconds, and `measured` seconds if it was run for real. `seconds` is the measured time, or else the predicted one. `checks` holds the `aio.Checks`.
-
-## `aio.compare`
-
-`await aio.compare(decide, current, other, samples, clients=1)`
-
-Times two `aio.Checks`, with `clients` inputs at a time, and returns a `Comparison`.
-
-## `tune`
-
-`tune(decide, checks, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
-
-Returns `TunedChecks`, which measure themselves in use and change their own order. `decide` is `all` or `any`.
-
-| Argument | Meaning |
+| Method | Meaning |
 | --- | --- |
-| `explore` | what exploring may add, as a share of the usual time or cost. 0 turns it off |
-| `window` | how many explored inputs to remember, at least 50 |
-| `ttl` | forget explored inputs after this many seconds |
-| `gain` | how much faster or cheaper a new order has to be, from 0 to 1 |
-| `minimise` | `"time"` or `"cost"` |
+| `dict()`, `json(indent=None)` | the plan as [data](data.md) |
 
-## `TunedChecks`
+### `aio.Option`
 
-Call it with an input and pass the results to `all` or `any`, as with `Checks`. `info()` returns a `TuningInfo`, and `reset()` forgets everything and goes back to the written order.
-
-## `TuningInfo`
-
-Print it for a summary.
+One way to run the checks, with means per input.
 
 | Attribute | Meaning |
 | --- | --- |
-| `inputs`, `explored` | inputs seen, and how many of them were explored |
-| `changes` | how often the order changed |
-| `rate` | share of inputs that is explored now |
-| `extra` | what exploring adds, as a share of the usual time or cost |
-| `profile` | the statistics kept now, as a `Profile` whose `best` is the order in use |
-| `before`, `after` | the `Usage` of the written order, and of the order in use |
+| `checks` | the checks as `aio.Checks`, run this way |
+| `calls` | number of calls |
+| `cost` | cost, in the unit you gave to `check` |
+| `predicted` | predicted time |
+| `measured` | measured time, or `None` if it was not run for real |
+| `seconds` | the measured time, or else the predicted one |
 
-## `compare`
+### `aio.compare`
 
-`compare(decide, current, other, samples)`
+`await aio.compare(decide, current, other, samples, clients=1)`
 
-Times two `Checks` or plans as they run in production and returns a `Comparison`. Each input goes to one of the two in turn, so it needs at least two inputs.
+Times two `aio.Checks`, with `clients` inputs at a time. Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two inputs. A check that raises an error is timed like any other.
 
-## `Comparison`
+## Command line
 
-`before` and `after` are the measured mean times per input, in seconds. `saving` is the share of the current time that the other version avoids, and is negative if it is slower.
+`python -m anyall find PATH...` lists conditions in your code where the order may matter. It reads the code and never runs it. The options are explained in [Move to checks](migrate.md#find-conditions-to-look-at).
+
+## Logging
+
+Self-tuning logs every change of the order to the `anyall` logger, at level `INFO`.

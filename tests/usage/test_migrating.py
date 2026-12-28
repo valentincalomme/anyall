@@ -1,7 +1,6 @@
 import asyncio
-import sqlite3
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 import pytest
 
@@ -79,37 +78,6 @@ def test_do_not_build_a_list_first() -> None:
     assert before == after
 
 
-def test_several_inputs() -> None:
-    # --8<-- [start:inputs]
-    from anyall import checks
-
-    class Edit(NamedTuple):
-        user: str
-        page: dict[str, Any]
-        db: sqlite3.Connection
-
-    def is_unlocked(edit: Edit) -> bool:
-        return not edit.page["locked"]
-
-    def is_editor(edit: Edit) -> bool:
-        query = "SELECT 1 FROM editors WHERE name = ?"
-        return edit.db.execute(query, [edit.user]).fetchone() is not None
-
-    edit_checks = checks(is_unlocked, is_editor)
-
-    def can_edit(user: str, page: dict[str, Any], db: sqlite3.Connection) -> bool:
-        return all(edit_checks(Edit(user, page, db)))
-
-    # --8<-- [end:inputs]
-
-    db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE editors (name TEXT)")
-    db.execute("INSERT INTO editors VALUES ('ada')")
-    assert can_edit("ada", {"locked": False}, db)
-    assert not can_edit("bob", {"locked": False}, db)
-    db.close()
-
-
 def test_checks_that_use_await() -> None:
     from anyall import aio
 
@@ -135,27 +103,3 @@ def test_checks_that_use_await() -> None:
             assert await can_download(user) == await can_download_before(user)
 
     asyncio.run(compare())
-
-
-def test_keep_a_message_per_check() -> None:
-    from anyall import checks
-
-    order = {"postcode": 1234, "amount": 9}
-
-    # --8<-- [start:messages]
-    shipping_checks = checks(address_exists, in_stock)
-    messages = {"address_exists": "Unknown address", "in_stock": "Out of stock"}
-
-    def first_problem(order: dict[str, Any]) -> str | None:
-        for check, passed in zip(shipping_checks.parts, shipping_checks(order), strict=True):
-            if not passed:
-                return messages[check.__name__]
-        return None
-
-    def all_problems(order: dict[str, Any]) -> list[str]:
-        return [messages[name] for name in shipping_checks(order).explain().failed]
-
-    # --8<-- [end:messages]
-    assert first_problem(order) == "Out of stock"
-    assert first_problem({"postcode": 1234, "amount": 1}) is None
-    assert all_problems({"postcode": 0, "amount": 9}) == ["Unknown address", "Out of stock"]

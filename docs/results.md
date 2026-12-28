@@ -24,10 +24,23 @@ This case uses four published quality filters from [datatrove](https://github.co
 | All four | 14.7 ms per page | 3.2 ms per page | 84% | 78% |
 | Without the FineWeb filter | 13.9 to 14.0 ms per page | no change | 0% | none, the order is the same |
 
-Both orders kept the same number of pages. Almost all of the gain comes from moving one filter: the FineWeb filter is by far the cheapest, rejects 92% of these pages and came last.
+Both orders kept the same 142 pages. Here every filter got the original text, so none could affect another. Almost all of the gain comes from moving one filter: the FineWeb filter is by far the cheapest, rejects 92% of these pages and came last.
 
 !!! warning "This is not a speed-up of the FineWeb pipeline"
-    The real pipeline first removes page menus and other clutter, so its last filter probably rejects fewer pages. Its earlier URL and language steps are left out here. Its C4 filter also edits the text that the next filter sees, so in the real pipeline the filters cannot simply change places.
+    The real pipeline first removes page menus and other clutter, and its C4 filter edits the text that the next filter sees. The next test shows what that changes.
+
+### The same filters as the real pipeline runs them
+
+This test used 5,000 English pages from [a public dataset](https://huggingface.co/datasets/kuluruvineeth/common-crawl-20-warcs-en-te) from which clutter was already removed. The filters ran one after the other on the same text, so the edits of the C4 filter reached the filters after it. The table shows the median of three runs.
+
+| Order | Time per page | Pages kept |
+| --- | --- | --- |
+| As in the FineWeb pipeline | 15.9 ms | 2,135 |
+| FineWeb filter first, C4 filter last | 10.5 ms, 34% less | 2,067 |
+
+The faster order is not the same filter. It dropped 72 pages that the pipeline keeps and kept 4 others, together 3.6% of the kept pages. All 24 orders were tried on 1,000 pages. The only one that kept exactly the same pages was not faster.
+
+The gain was also smaller to begin with. The FineWeb filter rejected 9% of the pages that reached it, against 92% of the raw pages above. So for this pipeline, the order is best left as it is.
 
 ## Plans compared with one good order
 

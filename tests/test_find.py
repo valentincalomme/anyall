@@ -185,6 +185,26 @@ def test_name_a_slow_function(tmp_path: Path) -> None:
     assert scan_one(tmp_path, code, "in_stock").verdict is Verdict.LOOK
 
 
+@pytest.mark.parametrize(
+    ("body", "edits"),
+    [
+        ("page.text = page.text.strip()", True),
+        ("page.words.append(1)", True),
+        ("del page['title']", True),
+        ("page = dict(page)\n    page['title'] = ''", False),
+        ("words = page.split()\n    words.append(1)", False),
+    ],
+)
+def test_checks_that_edit_their_input(tmp_path: Path, body: str, edits: bool) -> None:
+    code = (
+        f"def is_clean(page):\n    {body}\n    return known(page)\n\n"
+        "if is_clean(page) and page.text:\n    pass\n"
+    )
+    finding = scan_one(tmp_path, code, "known")
+    assert ("edits its input: is_clean" in [note.text for note in finding.notes]) is edits
+    assert finding.verdict is (Verdict.LEAVE if edits else Verdict.LOOK)
+
+
 def test_await_is_slow_and_noted(tmp_path: Path) -> None:
     code = "async def f(x):\n    if await allowed(x) and x.active:\n        pass"
     finding = scan_one(tmp_path, code)

@@ -38,12 +38,8 @@ Use the headings Added, Changed, Deprecated, Removed and Fixed for the stable pa
 
 To try steps 1 and 3 without publishing, run `just release 0.2.0`, then `just package` and `just notes 0.2.0`, and throw the changes away.
 
-## Before the first release
+## How publishing is set up
 
-In this order:
+PyPI trusts one workflow: `release.yml` in `valentincalomme/anyall`, with the environment `pypi`. No token is stored anywhere. If the repository or the workflow gets another name, change it on PyPI too, under the project's Publishing settings, and in `pyproject.toml`.
 
-1. Rename the repository to `anyall`. The release stops if the name is not the one in `pyproject.toml`, and PyPI refuses a repository that it knows under another name.
-2. Make the repository public. A release puts the source on PyPI and the repository's name in a public log, and the package page links here.
-3. In the repository's settings, create an environment `pypi`. Add yourself as a required reviewer, so that nothing goes out until you approve it. On GitHub's Free, Pro and Team plans this only works in a public repository.
-4. On PyPI, under [Publishing](https://pypi.org/manage/account/publishing/), add a pending publisher: project `anyall`, owner `valentincalomme`, repository `anyall`, workflow `release.yml`, environment `pypi`. This does not reserve the name. Only the first release does.
-5. In `docs/start.md`, replace the note about installing from a copy with `uv add anyall`.
+If the environment has a required reviewer, a release waits for their approval before it goes to PyPI.

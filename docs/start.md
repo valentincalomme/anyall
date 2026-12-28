@@ -4,11 +4,13 @@ This page takes about five minutes. You define a few checks, use them, see what 
 
 ## Install
 
-You need Python 3.11 or newer. The package is not on PyPI yet, so install it from a copy of the repository:
+You need Python 3.11 or newer.
 
 ```bash
-uv pip install .
+uv add anyall
 ```
+
+Without uv, use `pip install anyall`.
 
 It has no dependencies.
 

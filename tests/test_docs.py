@@ -68,6 +68,8 @@ INTERNAL = {
     "aio.Option": {"data"},
     "aio.Plan": {"kind"},
     "aio.Results": {"decide"},
+    "aio.TunedChecks": {"learn", "random", "running", "timed", "trial", "way", "ways"},
+    "aio.TuningInfo": {"kind"},
 }
 
 

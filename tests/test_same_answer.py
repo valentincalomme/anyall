@@ -273,3 +273,46 @@ def test_async_checks_together_and_planned(made: tuple[Case, aio.Checks]) -> Non
 
     asyncio.run(main())
     assert case.too_early == []
+
+
+@same_answer
+@given(made=async_cases(), data=st.data(), rate=st.sampled_from([0.0, 1.0]))
+def test_async_self_tuning_in_any_way(
+    made: tuple[Case, aio.Checks], data: st.DataObject, rate: float
+) -> None:
+    case, written = made
+    decide = aio.all if case.decide is all else aio.any
+    tuned = aio.tune(case.decide, written)
+    way: list[tuple[int, ...]] = []
+    left = set(range(len(written.checks)))
+    while left:
+        ready = [
+            i
+            for i in left
+            if not written.needs(written.checks[i]) & {written.checks[j] for j in left}
+        ]
+        stage = data.draw(st.lists(st.sampled_from(ready), min_size=1, unique=True))
+        way.append(tuple(stage))
+        left -= set(stage)
+
+    async def found(results: aio.Results) -> Answer:
+        try:
+            return await decide(results)
+        except ValueError:
+            return "error"
+
+    async def main() -> None:
+        for item in case.items:
+            tuned.way, tuned._rate = tuple(way), rate
+            results = tuned(item)
+            before, expected = await found(results), await found(written(item))
+            assert_right(case, before, item)
+            if expected != "error":
+                assert before is expected, item
+            await results.explain()
+            after = await found(results)
+            assert_right(case, after, item)
+            assert before in ("error", after), item
+
+    asyncio.run(main())
+    assert case.too_early == []

@@ -37,6 +37,8 @@ In a [multi-armed bandit](https://en.wikipedia.org/wiki/Multi-armed_bandit) prob
 
 The method is simple: explore at random within the budget, and otherwise use the order that looks best. There is no proof that this is the best strategy.
 
+For [async checks](self-tuning.md#async-checks), one look does not show every option. How long a check takes also depends on how many run at once, and so on the option in use. There the bandit does have to try options to know their time.
+
 ## Errors
 
 A check that raises an error stops `all` or `any`, as it does in production. The profiler never suggests an order that raises an error on a sample input where the current order does not.

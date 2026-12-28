@@ -21,7 +21,7 @@ Explaining works as before, and only runs what has no result yet:
 ## Let a plan choose
 
 !!! warning "Experimental"
-    `aio.plan` can change in any release. The rest of this page is stable. See [Stable and experimental](stability.md).
+    `aio.plan` can change in any release. So can `aio.tune`, below. The rest of this page is stable. See [Stable and experimental](stability.md).
 
 ```python
 --8<-- "tests/usage/test_waiting.py:plan"
@@ -35,6 +35,18 @@ The plan looks for the fastest way to run the checks within your limits:
 - `clients` is how many inputs you normally handle at the same time
 
 It first measures each check on its own and predicts how every combination would do. It then runs the most promising ones for real, because a busy service slows down in ways that no prediction sees. The report shows both times, and you copy the suggested line.
+
+## Let the checks tune themselves
+
+A plan is right for the moment you made it. A database gets busier, or moves further away, and then another way can be faster. `aio.tune` keeps measuring while your code runs, and changes the order and which checks run together:
+
+```python
+--8<-- "tests/usage/test_waiting.py:tune"
+```
+
+By default, it never runs more checks at once than the largest group you wrote. If you wrote them one by one, it only changes the order. Set `parallel` to allow more, for example `parallel=3`. Any of the checks can then run at the same time, so none of them may share a connection.
+
+[Self-tuning for async checks](self-tuning.md#async-checks) explains how it decides and what it costs.
 
 ## What to expect
 
@@ -55,4 +67,4 @@ This is the outcome for four queries on a PostgreSQL database, with the time per
 - Give each check inside `aio.together` its own database connection or session, for example from a pool. Many libraries allow only one query at a time on each.
 - `aio.plan` handles up to seven checks.
 - It needs many calls: each check once per sample, and then up to five options and the current way on half of the samples. For paid checks, use a small sample, or set `trials=0` to trust the prediction.
-- It runs on `asyncio`. Splitting on properties of the input is not available for async checks yet.
+- It runs on `asyncio`. Splitting on properties of the input is not available for async checks.

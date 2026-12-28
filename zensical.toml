@@ -3,7 +3,7 @@
 site_name = "anyall"
 site_description = "Hobby project: find a good order for the checks in all and any."
 docs_dir = "docs"
-watch = ["tests/usage"]
+watch = ["tests/usage", "CHANGELOG.md"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = "start.md" },
@@ -23,6 +23,7 @@ nav = [
     { "How it works" = "how-it-works.md" },
     { "Results" = "results.md" },
   ] },
+  { "Changelog" = "changelog.md" },
 ]
 
 [project.theme]

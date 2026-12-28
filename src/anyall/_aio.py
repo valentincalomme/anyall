@@ -92,10 +92,9 @@ class Results:
             if decisive in self._known.values():
                 break
             await self._run([c for c in stage if self._can_run(c)], decisive)
+            self._raise_error_in(stage, decisive)
         if decisive in self._known.values():
             return decisive
-        for error in self._errors.values():
-            raise error  # its result is missing, so the answer would be a guess
         return not decisive
 
     async def explain(self) -> Explanation:
@@ -125,6 +124,13 @@ class Results:
     def __bool__(self) -> NoReturn:
         raise TypeError("pass the results to aio.all() or aio.any() to get one answer")
 
+    def _raise_error_in(self, stage: Iterable[Predicate], decisive: bool) -> None:
+        """Without the result of a check, the answer would be a guess."""
+        if decisive not in self._known.values():
+            for check in stage:
+                if check in self._errors:
+                    raise self._errors[check]
+
     def _can_run(self, check: Predicate) -> bool:
         return (
             check not in self._known
@@ -135,23 +141,23 @@ class Results:
     async def _run(self, todo: Collection[Predicate], decisive: bool) -> None:
         if len(todo) == 1:
             (check,) = todo
-            self._known[check] = await call(check, self._item)
+            try:
+                self._known[check] = await call(check, self._item)
+            except Exception as error:
+                self._errors[check] = error
             return
         tasks = {asyncio.ensure_future(call(check, self._item)): check for check in todo}
         waiting = set(tasks)
         try:
             while waiting:
                 done, waiting = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
-                errors = []
                 for task in done:
-                    if (error := task.exception()) is not None:
-                        errors.append(error)
-                    else:
+                    try:
                         self._known[tasks[task]] = task.result()
-                if decisive in self._known.values():
+                    except Exception as error:
+                        self._errors[tasks[task]] = error
+                if decisive in self._known.values() or self._errors:
                     return
-                if errors:
-                    raise errors[0]
         finally:
             for task in waiting:
                 task.cancel()
@@ -161,3 +167,7 @@ class Results:
 def stages_text(stages: Sequence[tuple[Predicate, ...]]) -> str:
     """A short way to show an option: `a, then b + c`."""
     return ", then ".join(" + ".join(name_of(check) for check in stage) for stage in stages)
+
+
+def stages_names(checks: Checks) -> list[list[str]]:
+    return [[name_of(check) for check in stage] for stage in checks.stages]

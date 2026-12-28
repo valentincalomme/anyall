@@ -111,7 +111,7 @@ def test_several_inputs() -> None:
 
 
 def test_checks_that_use_await() -> None:
-    from anyall import async_all, async_checks
+    from anyall import aio
 
     async def has_account(user: str) -> bool:
         return user != "guest"
@@ -123,10 +123,10 @@ def test_checks_that_use_await() -> None:
     async def can_download_before(user: str) -> bool:
         return await has_account(user) and await has_paid(user)
 
-    download_checks = async_checks(has_account, has_paid)
+    download_checks = aio.checks(has_account, has_paid)
 
     async def can_download(user: str) -> bool:
-        return await async_all(download_checks(user))
+        return await aio.all(download_checks(user))
 
     # --8<-- [end:async]
 

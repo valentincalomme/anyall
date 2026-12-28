@@ -13,7 +13,7 @@ import sqlite3
 import sys
 from time import perf_counter
 
-from anyall import checks, profile, self_tuning
+from anyall import checks, profile, tune
 
 SAMPLES = 500
 rng = random.Random(0)
@@ -57,7 +57,7 @@ def main():
     once = profile(all, account_checks, [account() for _ in range(SAMPLES)])
     versions = {
         "fixed order": once.best,
-        "self-tuning": self_tuning(all, once.best),
+        "self-tuning": tune(all, once.best),
         "always the best order": None,
     }
     phases = {

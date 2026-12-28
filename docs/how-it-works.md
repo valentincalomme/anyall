@@ -18,7 +18,7 @@ Fourteen checks have 87 billion orders. What a check adds to the total time depe
 
 With `all` and no nested checks, a plan cannot beat the best order by looking at results alone. The next check only runs if everything so far has passed, so there is one path. A plan can do better in two cases:
 
-- **Nested checks.** Inside `checks(a, any_of(b, c), d)`, the best next check depends on what `b` returned.
+- **Nested checks.** Inside `checks(a, some(b, c), d)`, the best next check depends on what `b` returned.
 - **Properties.** Long inputs may be slower to check than short ones, or fail for another reason. If that changes the best order, each deserves its own.
 
 The search looks at every state the plan can be in: which checks ran, what they returned, and what is known about the input. For each state it finds the cheapest next step, using only the samples that reach it. All statistics are therefore conditional on what is already known.

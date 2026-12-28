@@ -385,7 +385,7 @@ class Finder:
                 "may_change_something", f"may change something: {', '.join(sorted(changes))}"
             )
         if any(isinstance(n, ast.Await) for n in everything):
-            yield Note("uses_await", "uses await, so it needs `async_checks`")
+            yield Note("await", "uses await, so it needs `aio.checks`")
         called = {
             n.func.id
             for n in everything

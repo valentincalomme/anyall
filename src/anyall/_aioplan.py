@@ -4,18 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import random
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from time import perf_counter
 from typing import Any, Literal
 
-from anyall._async import (
-    AsyncChecks,
-    AsyncResults,
-    async_all,
-    async_any,
+from anyall._aio import (
+    Checks,
     call,
     stages_text,
 )
@@ -41,87 +38,87 @@ class Row:
 class Option:
     """One way to run the checks, with its means per input."""
 
-    checks: AsyncChecks
-    predicted_seconds: float
+    checks: Checks
+    predicted: float
     """From checks that ran one at a time, as if they do not slow each other down."""
     calls: float
     cost: float
-    measured_seconds: float | None = None
+    measured: float | None = None
     """From running it like this, or None if it was not timed."""
 
     @property
     def seconds(self) -> float:
         """The measured time, or else the predicted one."""
-        if self.measured_seconds is None:
-            return self.predicted_seconds
-        return self.measured_seconds
+        if self.measured is None:
+            return self.predicted
+        return self.measured
 
-    def as_data(self) -> dict[str, Any]:
+    def data(self) -> dict[str, Any]:
         return {
             "stages": [[name_of(check) for check in stage] for stage in self.checks.stages],
-            "predicted_seconds": self.predicted_seconds,
-            "measured_seconds": self.measured_seconds,
+            "predicted": self.predicted,
+            "measured": self.measured,
             "calls": self.calls,
             "cost": self.cost,
         }
 
 
 @dataclass(frozen=True)
-class AsyncPlan(Data):
+class Plan(Data):
     """The fastest way to run the checks within the limits, and the alternatives."""
 
-    kind = "async_plan"
+    kind = "aio.plan"
 
     decide: Literal["all", "any"]
 
-    current: Option
-    chosen: Option
+    before: Option
+    after: Option
     options: tuple[Option, ...]
     """From the fewest calls (or lowest cost) to the least time."""
     samples: int
 
     @property
-    def best(self) -> AsyncChecks:
+    def best(self) -> Checks:
         """The same checks, run in the suggested way."""
-        return self.chosen.checks
+        return self.after.checks
 
     @property
     def saving(self) -> float:
         """Share of the current time that the plan avoids."""
-        before = self.current.seconds
-        return 1 - self.chosen.seconds / before if before else 0.0
+        before = self.before.seconds
+        return 1 - self.after.seconds / before if before else 0.0
 
     def _content(self) -> dict[str, Any]:
         return {
-            "name": self.current.checks.__name__,
+            "name": self.before.checks.__name__,
             "decide": self.decide,
             "samples": self.samples,
             "saving": self.saving,
-            "current": self.current.as_data(),
-            "chosen": self.chosen.as_data(),
-            "options": [option.as_data() for option in self.options],
+            "before": self.before.data(),
+            "after": self.after.data(),
+            "options": [option.data() for option in self.options],
         }
 
     def __str__(self) -> str:
-        paid = any(option.cost for option in (self.current, *self.options))
+        paid = any(option.cost for option in (self.before, *self.options))
         rows = [("mean per input", "measured", "predicted", "calls", *(("cost",) if paid else ()))]
         for label, option in (
-            ("current", self.current),
+            ("current", self.before),
             *((stages_text(option.checks.stages), option) for option in self.options),
         ):
-            mark = "* " if option.checks is self.chosen.checks else "  "
+            mark = "* " if option.checks is self.after.checks else "  "
             cost = (f"{option.cost:.4g}",) if paid else ()
-            timed = option.measured_seconds
+            timed = option.measured
             rows.append(
                 (
                     mark + label,
                     "-" if timed is None else duration(timed),
-                    duration(option.predicted_seconds),
+                    duration(option.predicted),
                     f"{option.calls:.2f}",
                     *cost,
                 )
             )
-        name = self.current.checks.__name__
+        name = self.before.checks.__name__
         return "\n".join(
             [
                 f"{name}: {self.saving:.0%} less time, checked on {self.samples:,} samples",
@@ -133,32 +130,32 @@ class AsyncPlan(Data):
         )
 
 
-async def async_plan(
+async def plan(
     decide: Decide,
-    checks: AsyncChecks,
+    checks: Checks,
     samples: Iterable[Any],
     *,
-    max_calls: float | None = None,
-    max_cost: float | None = None,
-    max_together: int | None = None,
+    calls: float | None = None,
+    cost: float | None = None,
+    parallel: int | None = None,
     clients: int = 1,
-    timed_options: int = 5,
-    min_gain: float = 0.05,
-) -> AsyncPlan:
+    trials: int = 5,
+    gain: float = 0.05,
+) -> Plan:
     """Measure the checks and find the fastest way to run them within your limits.
 
     Running checks together saves waiting, but starts calls that turn out not to
-    be needed. `max_calls` and `max_cost` limit the mean number of calls and the
-    mean cost per input. `max_together` limits how many run at once.
+    be needed. `calls` and `cost` limit the mean number of calls and the
+    mean cost per input. `parallel` limits how many run at once.
 
     First every check runs on every sample, one at a time, to predict how long each
     way would take. A busy service can turn out slower than that, so the best
-    `timed_options` are then run for real on half of the samples, with `clients`
+    `trials` are then run for real on half of the samples, with `clients`
     inputs at the same time. Set it to 0 to save those calls and trust the prediction.
     """
     decisive = decisive_result(decide)
     if len(checks.checks) > MAX_CHECKS:
-        raise ValueError(f"async_plan handles up to {MAX_CHECKS} checks")
+        raise ValueError(f"aio.plan handles up to {MAX_CHECKS} checks")
     if decisive and any(checks.needs(check) for check in checks.checks):
         raise ValueError("any stops when a check passes, so none can rely on another passing")
     rng = random.Random(0)
@@ -180,7 +177,7 @@ async def async_plan(
         return Option(
             checks
             if stages == written
-            else AsyncChecks(
+            else Checks(
                 [tuple(checks.checks[i] for i in stage) for stage in stages], checks.__name__
             ),
             seconds,
@@ -195,14 +192,12 @@ async def async_plan(
         prices if by_cost else [1.0] * len(prices),
         written,
         decisive,
-        max_together or len(prices),
+        parallel or len(prices),
     )
     options = [option(stages) for stages in found]
 
     def fits(o: Option) -> bool:
-        return (max_calls is None or o.calls <= max_calls) and (
-            max_cost is None or o.cost <= max_cost
-        )
+        return (calls is None or o.calls <= calls) and (cost is None or o.cost <= cost)
 
     within = [o for o in options if fits(o)]
     if not within:
@@ -211,24 +206,23 @@ async def async_plan(
             f"no way to stay within the limits; the least is {fewest.calls:.2f} calls "
             f"and a cost of {fewest.cost:.4g} per input"
         )
-    if timed_options:
-        answer = async_any if decisive else async_all
-        chosen_to_time = _spread(within, timed_options)
+    if trials:
+        chosen_to_time = _spread(within, trials)
 
         async def timed(o: Option) -> Option:
-            seconds = await _mean_seconds(answer, o.checks, items[1::2], clients)
-            return replace(o, measured_seconds=seconds)
+            seconds = await _mean_seconds(decisive, o.checks, items[1::2], clients)
+            return replace(o, measured=seconds)
 
         current = await timed(current)
         options = [await timed(o) if o in chosen_to_time else o for o in options]
-        within = [o for o in options if o.measured_seconds is not None]
+        within = [o for o in options if o.measured is not None]
     chosen = min(within, key=lambda o: o.seconds)
     current_fits = fits(current) and (
-        max_together is None or all(len(stage) <= max_together for stage in written)
+        parallel is None or all(len(stage) <= parallel for stage in written)
     )
-    if current_fits and chosen.seconds > current.seconds * (1 - min_gain):
+    if current_fits and chosen.seconds > current.seconds * (1 - gain):
         chosen = current
-    return AsyncPlan("any" if decisive else "all", current, chosen, tuple(options), len(held_out))
+    return Plan("any" if decisive else "all", current, chosen, tuple(options), len(held_out))
 
 
 def _spread(options: Sequence[Option], count: int) -> list[Option]:
@@ -240,7 +234,7 @@ def _spread(options: Sequence[Option], count: int) -> list[Option]:
     return [options[round(i * (len(options) - 1) / (count - 1))] for i in range(count)]
 
 
-async def _record(checks: AsyncChecks, item: Any, rng: random.Random) -> Row:
+async def _record(checks: Checks, item: Any, rng: random.Random) -> Row:
     results: dict[Predicate, bool | Exception] = {}
     seconds: dict[Predicate, float] = {}
     waiting = list(checks.checks)
@@ -299,7 +293,7 @@ def _options(
     prices: Sequence[float],
     written: Stages,
     decisive: bool,
-    max_together: int,
+    parallel: int,
 ) -> list[Stages]:
     """Every way to run the checks that no other way beats on both time and price.
 
@@ -320,7 +314,7 @@ def _options(
                 )
             ]
             ready = [i for i in sorted(everything - done) if needs[i] <= done]
-            for stage in _subsets(ready, max_together):
+            for stage in _subsets(ready, parallel):
                 if any(
                     isinstance(row.results[i], Exception) and id(row) not in allowed_to_raise
                     for row in left
@@ -351,10 +345,10 @@ def _undominated(found: list[tuple[float, float, Stages]]) -> list[tuple[float, 
     return kept
 
 
-async def async_compare(
+async def compare(
     decide: Decide,
-    current: AsyncChecks,
-    other: AsyncChecks,
+    current: Checks,
+    other: Checks,
     samples: Iterable[Any],
     *,
     clients: int = 1,
@@ -364,20 +358,20 @@ async def async_compare(
     Each input goes to only one of the two. `clients` is how many inputs are
     handled at the same time, to see what happens when the service is busy.
     """
-    answer = async_any if decisive_result(decide) else async_all
+    decisive = decisive_result(decide)
     items = list(samples)
     if len(items) < 2:
         raise ValueError("a comparison takes at least two inputs")
 
     return Comparison(
-        await _mean_seconds(answer, current, items[::2], clients),
-        await _mean_seconds(answer, other, items[1::2], clients),
+        await _mean_seconds(decisive, current, items[::2], clients),
+        await _mean_seconds(decisive, other, items[1::2], clients),
     )
 
 
 async def _mean_seconds(
-    answer: Callable[[AsyncResults], Awaitable[bool]],
-    checks: AsyncChecks,
+    decisive: bool,
+    checks: Checks,
     items: Sequence[Any],
     clients: int,
 ) -> float:
@@ -389,7 +383,7 @@ async def _mean_seconds(
         for item in queue:
             start = perf_counter()
             with suppress(Exception):
-                await answer(checks(item))
+                await checks(item).decide(decisive)
             spent += perf_counter() - start
 
     await asyncio.gather(*(client() for _ in range(clients)))

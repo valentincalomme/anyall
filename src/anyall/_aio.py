@@ -20,11 +20,11 @@ class Together:
 
 
 def together(*checks: Predicate) -> Together:
-    """Run these checks at the same time, inside `async_checks`."""
+    """Run these checks at the same time, inside `aio.checks`."""
     return Together(checks)
 
 
-class AsyncChecks:
+class Checks:
     """Several checks, of which some are async. Call it with an input to get results."""
 
     def __init__(self, stages: Iterable[tuple[Predicate, ...]], name: str | None = None):
@@ -44,8 +44,8 @@ class AsyncChecks:
                 self._needs[check] = needs
             earlier |= set(stage)
 
-    def __call__(self, item: Any) -> AsyncResults:
-        return AsyncResults(self, item)
+    def __call__(self, item: Any) -> Results:
+        return Results(self, item)
 
     def needs(self, check: Predicate) -> set[Predicate]:
         """The checks in here that have to pass before this one may run."""
@@ -55,17 +55,17 @@ class AsyncChecks:
         parts = []
         for stage in self.stages:
             names = ", ".join(describe_part(check) for check in stage)
-            parts.append(names if len(stage) == 1 else f"together({names})")
-        return f"async_checks({', '.join(parts)})"
+            parts.append(names if len(stage) == 1 else f"aio.together({names})")
+        return f"aio.checks({', '.join(parts)})"
 
 
-def async_checks(*parts: Predicate | Together, name: str | None = None) -> AsyncChecks:
-    """Define checks of which some are async, for `async_all` and `async_any`.
+def checks(*parts: Predicate | Together, name: str | None = None) -> Checks:
+    """Define checks of which some are async, for `aio.all` and `aio.any`.
 
     They run one by one in this order, except for those inside `together(...)`.
     """
     stages = [part.checks if isinstance(part, Together) else (part,) for part in parts]
-    return AsyncChecks([stage for stage in stages if stage], name)
+    return Checks([stage for stage in stages if stage], name)
 
 
 async def call(check: Predicate, item: Any) -> bool:
@@ -74,13 +74,13 @@ async def call(check: Predicate, item: Any) -> bool:
     return bool(await result if inspect.isawaitable(result) else result)
 
 
-class AsyncResults:
-    """The results for one input. Pass it to `async_all` or `async_any`.
+class Results:
+    """The results for one input. Pass it to `aio.all` or `aio.any`.
 
     No check that finished runs twice, so `explain` only adds what is missing.
     """
 
-    def __init__(self, checks: AsyncChecks, item: Any):
+    def __init__(self, checks: Checks, item: Any):
         self._checks = checks
         self._item = item
         self._known: dict[Predicate, bool] = {}
@@ -123,7 +123,7 @@ class AsyncResults:
         return Explanation(self._checks.__name__, None, parts=parts)
 
     def __bool__(self) -> NoReturn:
-        raise TypeError("pass the results to async_all() or async_any() to get one answer")
+        raise TypeError("pass the results to aio.all() or aio.any() to get one answer")
 
     def _can_run(self, check: Predicate) -> bool:
         return (
@@ -156,16 +156,6 @@ class AsyncResults:
             for task in waiting:
                 task.cancel()
             await asyncio.gather(*waiting, return_exceptions=True)
-
-
-async def async_all(results: AsyncResults) -> bool:
-    """Like `all`: stop at the first check that fails, and cancel those still running."""
-    return await results.decide(False)
-
-
-async def async_any(results: AsyncResults) -> bool:
-    """Like `any`: stop at the first check that passes, and cancel those still running."""
-    return await results.decide(True)
 
 
 def stages_text(stages: Sequence[tuple[Predicate, ...]]) -> str:

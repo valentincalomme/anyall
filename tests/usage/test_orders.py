@@ -36,7 +36,7 @@ def test_validate_an_order() -> None:
 
     # --8<-- [start:relations]
     for relation in result.relations:
-        print(relation.check, relation.given, relation.fail_rate)
+        print(relation.check, relation.given, relation.rate)
     # --8<-- [end:relations]
 
     fresh_orders = sample_orders
@@ -74,7 +74,7 @@ def test_dependencies() -> None:
 
 def test_any_of_inside_checks() -> None:
     # --8<-- [start:nested]
-    from anyall import any_of, checks
+    from anyall import checks, some
 
     def is_active(user: dict[str, bool]) -> bool:
         return user["active"]
@@ -85,7 +85,7 @@ def test_any_of_inside_checks() -> None:
     def is_admin(user: dict[str, bool]) -> bool:
         return user["admin"]
 
-    has_role = any_of(is_owner, is_admin, name="has_role")
+    has_role = some(is_owner, is_admin, name="has_role")
     edit_checks = checks(is_active, has_role)
 
     assert all(edit_checks({"active": True, "owner": False, "admin": True}))

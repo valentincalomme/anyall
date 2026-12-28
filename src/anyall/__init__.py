@@ -1,15 +1,7 @@
 """Measure and explain the checks in `all` and `any`, and find a good order for them."""
 
-from anyall._async import (
-    AsyncChecks,
-    AsyncResults,
-    async_all,
-    async_any,
-    async_checks,
-    together,
-)
-from anyall._async_plan import AsyncPlan, Option, async_compare, async_plan
-from anyall._checks import Group, all_of, any_of, check
+from anyall import aio
+from anyall._checks import Group, check, every, some
 from anyall._plan import Plan, Usage, plan
 from anyall._profile import (
     CheckStats,
@@ -21,18 +13,14 @@ from anyall._profile import (
     profile,
 )
 from anyall._results import Checks, Explanation, Results, checks
-from anyall._tuning import TunedChecks, TuningInfo, self_tuning
+from anyall._tuning import TunedChecks, TuningInfo, tune
 
 __all__ = [
-    "AsyncChecks",
-    "AsyncPlan",
-    "AsyncResults",
     "CheckStats",
     "Checks",
     "Comparison",
     "Explanation",
     "Group",
-    "Option",
     "Outcome",
     "Plan",
     "Profile",
@@ -41,18 +29,13 @@ __all__ = [
     "TunedChecks",
     "TuningInfo",
     "Usage",
-    "all_of",
-    "any_of",
-    "async_all",
-    "async_any",
-    "async_checks",
-    "async_compare",
-    "async_plan",
+    "aio",
     "check",
     "checks",
     "compare",
+    "every",
     "plan",
     "profile",
-    "self_tuning",
-    "together",
+    "some",
+    "tune",
 ]

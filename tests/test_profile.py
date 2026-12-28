@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from anyall import _profile, all_of, check, checks, compare, profile
+from anyall import _profile, check, checks, compare, every, profile
 from anyall._checks import Predicate
 from anyall._profile import DECIDED, RAISED, SKIPPED, UNDECIDED, Recording
 
@@ -47,7 +47,7 @@ def test_best_order_matches_brute_force(seed: int) -> None:
     rng = random.Random(seed)
     needs: dict[int, list[int]] = {3: [0], 4: [1]} if seed % 2 else {}
     raising = seed % 3 == 0
-    recording = Recording(all_of(*make_checks(5, needs)))
+    recording = Recording(every(*make_checks(5, needs)))
     rates = [rng.random() * 0.6 for _ in range(5)]
     costs = [rng.expovariate(1) for _ in range(5)]
     rows: list[Row] = []
@@ -87,7 +87,7 @@ def test_best_order_matches_brute_force(seed: int) -> None:
 
 def test_uses_correlation_not_just_rates() -> None:
     # c1 has a better rate than c2, but only fails where c0 already failed.
-    recording = Recording(all_of(*make_checks(3)))
+    recording = Recording(every(*make_checks(3)))
     for i in range(100):
         recording.add(
             [
@@ -101,7 +101,7 @@ def test_uses_correlation_not_just_rates() -> None:
 
 
 def test_does_not_suggest_an_order_that_raises_more() -> None:
-    recording = Recording(all_of(*make_checks(2)))
+    recording = Recording(every(*make_checks(2)))
     for _ in range(10):
         recording.add([DECIDED, RAISED], [100.0, 1.0])
     assert recording.best_order() == (0, 1)
@@ -111,7 +111,7 @@ def test_greedy_respects_dependencies(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(_profile, "MAX_EXACT_CHECKS", 2)
-    recording = Recording(all_of(*make_checks(4, {3: [1]})))
+    recording = Recording(every(*make_checks(4, {3: [1]})))
     for i in range(100):
         failing = i % 4
         recording.add(
@@ -167,7 +167,7 @@ def test_shared_work_is_not_charged_to_one_check() -> None:
             item["loaded"] = True
         return True
 
-    one, two = _profile.record(all_of(first, second), ({} for _ in range(200))).stats()
+    one, two = _profile.record(every(first, second), ({} for _ in range(200))).stats()
     assert one.mean == pytest.approx(two.mean, rel=0.5)
 
 
@@ -224,19 +224,19 @@ def test_no_samples() -> None:
 
 
 def test_relations_show_how_one_result_predicts_another() -> None:
-    recording = Recording(all_of(*make_checks(2)))
+    recording = Recording(every(*make_checks(2)))
     for i in range(100):
         fails = DECIDED if i < 40 else UNDECIDED
         recording.add([fails, fails], [1.0, 1.0])
     strongest = recording.relations()[0]
-    assert (strongest.given_passed, strongest.fail_rate) == (False, 1.0)
-    assert strongest.usual_fail_rate == pytest.approx(0.4)
+    assert (strongest.passed, strongest.rate) == (False, 1.0)
+    assert strongest.usual == pytest.approx(0.4)
     assert "fails 100% of the time (40% overall, 40 inputs)" in str(strongest)
     assert len(recording.relations(min_inputs=50)) == 2
 
 
 def test_independent_checks_have_no_relations() -> None:
-    recording = Recording(all_of(*make_checks(2)))
+    recording = Recording(every(*make_checks(2)))
     for i in range(400):
         recording.add(
             [DECIDED if i % 2 else UNDECIDED, DECIDED if i % 4 < 2 else UNDECIDED], [1, 1]

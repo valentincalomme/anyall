@@ -27,9 +27,9 @@ What each check returned. Print it to see everything.
 | `name` | name of the check |
 | `passed` | `True`, `False`, or `None` if it did not run or raised an error |
 | `error` | the error it raised, if any |
-| `status` | `"passed"`, `"failed"`, `"error"` or `"not_run"` |
+| `status` | `"passed"`, `"failed"`, `"error"` or `"skipped"` |
 
-`to_dict(error_messages=False)` and `to_json(indent=None, error_messages=False)` return it [as data](data.md). `Profile`, `Plan`, `AsyncPlan`, `Comparison` and `TuningInfo` have `to_dict()` and `to_json(indent=None)` too.
+`dict(messages=False)` and `json(indent=None, messages=False)` return it [as data](data.md). `Profile`, `Plan`, `aio.Plan`, `Comparison` and `TuningInfo` have `dict()` and `json(indent=None)` too.
 
 ## `check`
 
@@ -37,21 +37,21 @@ What each check returned. Print it to see everything.
 
 Adds details to a check. The function itself is returned unchanged. `after` takes one check or several that must have passed before this one may run. `cost` is what one call costs, for plans that minimise cost. Functions that need neither work without the decorator.
 
-## `any_of`
+## `some`
 
-`any_of(*checks, name=None)`
+`some(*checks, name=None)`
 
-One check that passes if any part passes. Use it inside `checks` or `all_of`.
+One check that passes if any part passes. Use it inside `checks` or `every`.
 
-## `all_of`
+## `every`
 
-`all_of(*checks, name=None)`
+`every(*checks, name=None)`
 
-One check that passes if every part passes. Use it inside `checks` or `any_of`.
+One check that passes if every part passes. Use it inside `checks` or `some`.
 
 ## `Group`
 
-What `any_of` and `all_of` return. Call it with an input to get `True` or `False`. `checks` holds its parts in order.
+What `some` and `every` return. Call it with an input to get `True` or `False`. `checks` holds its parts in order.
 
 ## `profile`
 
@@ -66,8 +66,8 @@ Print it for the report.
 | Attribute | Meaning |
 | --- | --- |
 | `best` | the same checks as `Checks` in the suggested order |
-| `current_seconds` | predicted mean time per input in the current order |
-| `best_seconds` | predicted mean time per input in the suggested order |
+| `before` | predicted mean time per input in the current order, in seconds |
+| `after` | predicted mean time per input in the suggested order, in seconds |
 | `saving` | share of the current time that the suggested order avoids, from 0 to 1 |
 | `relations` | a `Relation` for each pair of checks whose results depend on each other |
 | `stats` | a `CheckStats` for each check, in the current order |
@@ -92,7 +92,7 @@ Sample inputs on which every check did the same. The lists follow the current or
 
 | Attribute | Meaning |
 | --- | --- |
-| `results` | what each check did: `"passed"`, `"failed"`, `"error"` or `"not_run"` |
+| `results` | what each check did: `"passed"`, `"failed"`, `"error"` or `"skipped"` |
 | `inputs` | number of inputs |
 | `seconds` | total time of each check on these inputs |
 
@@ -104,24 +104,24 @@ How the result of one check changes what to expect of another.
 | --- | --- |
 | `check` | the check it is about |
 | `given` | the check whose result is known |
-| `given_passed` | whether that check passed |
-| `fail_rate` | share of those inputs that fail `check` |
-| `usual_fail_rate` | share of all inputs that fail `check` |
+| `passed` | whether that check passed |
+| `rate` | share of those inputs that fail `check` |
+| `usual` | share of all inputs that fail `check` |
 | `inputs` | number of inputs with that result for `given` |
 
 ## `plan`
 
-`plan(decide, checks, samples, split_by=None, minimise="time", max_splits=2, min_samples=30, min_gain=0.05)`
+`plan(decide, checks, samples, split=None, minimise="time", splits=2, smallest=30, gain=0.05)`
 
 Runs every check on every input and returns a `Plan`.
 
 | Argument | Meaning |
 | --- | --- |
-| `split_by` | properties the plan may use, such as `{"length": len}` |
+| `split` | properties the plan may use, such as `{"length": len}` |
 | `minimise` | `"time"` or `"cost"` |
-| `max_splits` | most property questions on one path |
-| `min_samples` | fewest samples on each side of a property question |
-| `min_gain` | how much better a more complex plan has to be, from 0 to 1 |
+| `splits` | most property questions on one path |
+| `smallest` | fewest samples on each side of a property question |
+| `gain` | how much better a more complex plan has to be, from 0 to 1 |
 
 ## `Plan`
 
@@ -131,88 +131,92 @@ Use it like `Checks`. Print it for the report.
 | --- | --- |
 | `source` | the plan as a Python generator |
 | `saving` | share of the current time or cost that it is expected to avoid |
-| `current` | the `Usage` of the written order |
-| `expected` | the `Usage` of the plan, on the same inputs |
-| `samples` | number of inputs that `current` and `expected` are based on |
+| `before` | the `Usage` of the written order |
+| `after` | the `Usage` of the plan, on the same inputs |
+| `samples` | number of inputs that `before` and `after` are based on |
 
 ## `Usage`
 
 Means per input: `seconds`, `cost`, and `runs` with the number of runs of each check.
 
-## `async_checks`
+## `aio`
 
-`async_checks(*parts, name=None)`
+The module for async checks: `from anyall import aio`. It has its own `checks`, `plan`, `compare`, `all` and `any`.
 
-Like `checks`, for checks of which some are async. Returns `AsyncChecks`.
+## `aio.checks`
 
-## `together`
+`aio.checks(*parts, name=None)`
 
-`together(*checks)`
+Like `checks`, for checks of which some are async. Returns `aio.Checks`.
 
-Runs these checks at the same time, inside `async_checks`.
+## `aio.together`
 
-## `AsyncChecks`
+`aio.together(*checks)`
 
-Call it with an input to get `AsyncResults`. `stages` holds the checks as groups that run after each other, and `checks` holds them all in order.
+Runs these checks at the same time, inside `aio.checks`.
 
-## `AsyncResults`
+## `aio.Checks`
 
-The results for one input. Pass it to `async_all` or `async_any`. `await results.explain()` runs the checks that have no result yet and returns an `Explanation`.
+Call it with an input to get `aio.Results`. `stages` holds the checks as groups that run after each other, and `checks` holds them all in order.
 
-## `async_all`
+## `aio.Results`
 
-`await async_all(results)`
+The results for one input. Pass it to `aio.all` or `aio.any`. `await results.explain()` runs the checks that have no result yet and returns an `Explanation`.
+
+## `aio.all`
+
+`await aio.all(results)`
 
 Like `all`. Stops at the first check that fails and cancels those still running.
 
-## `async_any`
+## `aio.any`
 
-`await async_any(results)`
+`await aio.any(results)`
 
 Like `any`. Stops at the first check that passes and cancels those still running.
 
-## `async_plan`
+## `aio.plan`
 
-`await async_plan(decide, checks, samples, max_calls=None, max_cost=None, max_together=None, clients=1, timed_options=5, min_gain=0.05)`
+`await aio.plan(decide, checks, samples, calls=None, cost=None, parallel=None, clients=1, trials=5, gain=0.05)`
 
-Finds the fastest way to run the checks within the limits, and returns an `AsyncPlan`. `decide` is `all` or `any`.
+Finds the fastest way to run the checks within the limits, and returns an `aio.Plan`. `decide` is `all` or `any`.
 
 | Argument | Meaning |
 | --- | --- |
-| `max_calls` | most calls per input, on average |
-| `max_cost` | highest cost per input, on average |
-| `max_together` | most checks at the same time |
+| `calls` | most calls per input, on average |
+| `cost` | highest cost per input, on average |
+| `parallel` | most checks at the same time |
 | `clients` | how many inputs to handle at once while timing |
-| `timed_options` | how many options to run for real, or 0 to trust the prediction |
-| `min_gain` | how much faster a new way has to be, from 0 to 1 |
+| `trials` | how many options to run for real, or 0 to trust the prediction |
+| `gain` | how much faster a new way has to be, from 0 to 1 |
 
-## `AsyncPlan`
+## `aio.Plan`
 
 Print it for the report.
 
 | Attribute | Meaning |
 | --- | --- |
-| `best` | the same checks as `AsyncChecks`, run in the suggested way |
+| `best` | the same checks as `aio.Checks`, run in the suggested way |
 | `saving` | share of the current time that it avoids |
 | `decide` | `"all"` or `"any"` |
-| `current` | the `Option` for the way you wrote them |
-| `chosen` | the `Option` for `best` |
+| `before` | the `Option` for the way you wrote them |
+| `after` | the `Option` for `best` |
 | `options` | every `Option` that was considered worthwhile, from the fewest calls to the fastest prediction |
 | `samples` | number of inputs that the figures are based on |
 
-## `Option`
+## `aio.Option`
 
-One way to run the checks, with means per input: `calls`, `cost`, `predicted_seconds`, and `measured_seconds` if it was run for real. `seconds` is the measured time, or else the predicted one. `checks` holds the `AsyncChecks`.
+One way to run the checks, with means per input: `calls`, `cost`, `predicted` seconds, and `measured` seconds if it was run for real. `seconds` is the measured time, or else the predicted one. `checks` holds the `aio.Checks`.
 
-## `async_compare`
+## `aio.compare`
 
-`await async_compare(decide, current, other, samples, clients=1)`
+`await aio.compare(decide, current, other, samples, clients=1)`
 
-Times two `AsyncChecks`, with `clients` inputs at a time, and returns a `Comparison`.
+Times two `aio.Checks`, with `clients` inputs at a time, and returns a `Comparison`.
 
-## `self_tuning`
+## `tune`
 
-`self_tuning(decide, checks, explore=0.02, window=200, expire_after=None, min_gain=0.05, minimise="time")`
+`tune(decide, checks, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
 
 Returns `TunedChecks`, which measure themselves in use and change their own order. `decide` is `all` or `any`.
 
@@ -220,8 +224,8 @@ Returns `TunedChecks`, which measure themselves in use and change their own orde
 | --- | --- |
 | `explore` | what exploring may add, as a share of the usual time or cost. 0 turns it off |
 | `window` | how many explored inputs to remember, at least 50 |
-| `expire_after` | forget explored inputs after this many seconds |
-| `min_gain` | how much faster or cheaper a new order has to be, from 0 to 1 |
+| `ttl` | forget explored inputs after this many seconds |
+| `gain` | how much faster or cheaper a new order has to be, from 0 to 1 |
 | `minimise` | `"time"` or `"cost"` |
 
 ## `TunedChecks`
@@ -236,10 +240,10 @@ Print it for a summary.
 | --- | --- |
 | `inputs`, `explored` | inputs seen, and how many of them were explored |
 | `changes` | how often the order changed |
-| `explore_rate` | share of inputs that is explored now |
+| `rate` | share of inputs that is explored now |
 | `extra` | what exploring adds, as a share of the usual time or cost |
 | `profile` | the statistics kept now, as a `Profile` whose `best` is the order in use |
-| `written_cost`, `cost` | mean cost per input in the written order, and in the order in use |
+| `before`, `after` | the `Usage` of the written order, and of the order in use |
 
 ## `compare`
 
@@ -249,4 +253,4 @@ Times two `Checks` or plans as they run in production and returns a `Comparison`
 
 ## `Comparison`
 
-`current_seconds` and `other_seconds` are the measured mean times per input. `saving` is the share of the current time that the other version avoids, and is negative if it is slower.
+`before` and `after` are the measured mean times per input, in seconds. `saving` is the share of the current time that the other version avoids, and is negative if it is slower.

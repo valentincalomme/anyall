@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from anyall import any_of, check, checks, self_tuning
+from anyall import check, checks, some, tune
 
 
 def fake(name: str, cost: float, after: Any = ()) -> Any:
@@ -43,7 +43,7 @@ def in_use(tuned: Any) -> list[str]:
 
 def test_finds_the_cheaper_order_and_follows_a_change() -> None:
     slow, picky = fake("slow", 10), fake("picky", 1)
-    tuned = self_tuning(all, checks(slow, picky), explore=0.1, minimise="cost")
+    tuned = tune(all, checks(slow, picky), explore=0.1, minimise="cost")
     feed(tuned, rows(3000, slow=0.95, picky=0.5))
     assert in_use(tuned) == ["picky", "slow"]
 
@@ -60,14 +60,14 @@ def test_can_minimise_time() -> None:
     def quick(x: int) -> bool:
         return x % 2 == 0
 
-    tuned = self_tuning(all, checks(slow, quick), explore=0.5)
+    tuned = tune(all, checks(slow, quick), explore=0.5)
     feed(tuned, range(1500))  # type: ignore[arg-type]
     assert in_use(tuned) == ["quick", "slow"]
     assert "in use: checks(quick, slow)" in str(tuned.info())
 
 
 def test_works_with_any() -> None:
-    tuned = self_tuning(any, checks(fake("a", 10), fake("b", 1)), explore=0.2, minimise="cost")
+    tuned = tune(any, checks(fake("a", 10), fake("b", 1)), explore=0.2, minimise="cost")
     feed(tuned, rows(3000, a=0.1, b=0.9), any)
     assert in_use(tuned) == ["b", "a"]
 
@@ -76,8 +76,8 @@ def test_works_with_any() -> None:
 @pytest.mark.parametrize("decide", [all, any])
 def test_gives_the_answer_of_the_written_order(decide: Any, rate: float) -> None:
     a, b, c, d = (fake(name, 1) for name in "abcd")
-    written = checks(a, any_of(b, c), d)
-    tuned = self_tuning(decide, written)
+    written = checks(a, some(b, c), d)
+    tuned = tune(decide, written)
     for order in [(0, 1, 2), (2, 1, 0), (1, 2, 0), (2, 0, 1)]:
         for values in product([True, False, "error"], repeat=4):
             item = dict(zip("abcd", values, strict=True))
@@ -101,7 +101,7 @@ def test_an_explored_input_runs_each_check_once_and_can_be_explained() -> None:
         calls.append("b")
         return False
 
-    tuned = self_tuning(all, checks(a, b))
+    tuned = tune(all, checks(a, b))
     tuned._rate = 1.0
     results = tuned(1)
     assert not all(results)
@@ -112,7 +112,7 @@ def test_an_explored_input_runs_each_check_once_and_can_be_explained() -> None:
 
 def test_usual_inputs_stop_early() -> None:
     calls: list[Any] = []
-    tuned = self_tuning(all, checks(lambda x: False, calls.append), explore=0)
+    tuned = tune(all, checks(lambda x: False, calls.append), explore=0)
     for x in range(100):
         assert not all(tuned(x))
     assert not calls
@@ -121,7 +121,7 @@ def test_usual_inputs_stop_early() -> None:
 
 def test_an_order_that_raises_new_errors_is_dropped() -> None:
     present, positive = fake("present", 5), fake("positive", 1)
-    tuned = self_tuning(all, checks(present, positive), explore=0.3, minimise="cost")
+    tuned = tune(all, checks(present, positive), explore=0.3, minimise="cost")
     tuned.order = (1, 0)
     item = {"present": False, "positive": "error"}
     feed(tuned, [item, {"present": True, "positive": False}] * 1500)  # type: ignore[list-item]
@@ -131,7 +131,7 @@ def test_an_order_that_raises_new_errors_is_dropped() -> None:
 def test_never_runs_a_check_before_the_one_it_relies_on() -> None:
     known = fake("known", 10)
     detail = fake("detail", 1, after=known)
-    tuned = self_tuning(all, checks(known, detail), explore=0.5, minimise="cost")
+    tuned = tune(all, checks(known, detail), explore=0.5, minimise="cost")
     feed(tuned, [{"known": n % 2 == 0, "detail": n % 4 == 0} for n in range(1000)])
     assert in_use(tuned) == ["known", "detail"]
 
@@ -150,7 +150,7 @@ def test_exploring_stays_within_its_limit(explore: float) -> None:
         calls["paid"] += 1
         return True
 
-    tuned = self_tuning(all, checks(cheap, paid), explore=explore, minimise="cost")
+    tuned = tune(all, checks(cheap, paid), explore=explore, minimise="cost")
     inputs = 40_000
     feed(tuned, range(inputs))  # type: ignore[arg-type]
     usual = inputs + 100 * inputs / 10
@@ -162,7 +162,7 @@ def test_exploring_stays_within_its_limit(explore: float) -> None:
 def test_statistics_expire(monkeypatch: pytest.MonkeyPatch) -> None:
     now = 0.0
     monkeypatch.setattr("anyall._tuning.monotonic", lambda: now)
-    tuned = self_tuning(all, checks(fake("a", 1), fake("b", 1)), expire_after=60)
+    tuned = tune(all, checks(fake("a", 1), fake("b", 1)), ttl=60)
     tuned._rate = 1.0
     all(tuned({"a": True, "b": True}))
     now = 59
@@ -172,7 +172,7 @@ def test_statistics_expire(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_reset_goes_back_to_the_written_order() -> None:
-    tuned = self_tuning(all, checks(fake("a", 10), fake("b", 1)), explore=0.2, minimise="cost")
+    tuned = tune(all, checks(fake("a", 10), fake("b", 1)), explore=0.2, minimise="cost")
     feed(tuned, rows(2000, a=0.9, b=0.5))
     assert in_use(tuned) == ["b", "a"]
     tuned.reset()
@@ -191,4 +191,4 @@ def test_reset_goes_back_to_the_written_order() -> None:
 )
 def test_rejects_wrong_options(options: Any, message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        self_tuning(all, checks(lambda x: True), **options)
+        tune(all, checks(lambda x: True), **options)

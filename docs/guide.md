@@ -61,7 +61,7 @@ Results are not an answer by themselves. `if order_checks(order):` raises an err
 
 ## Nest checks
 
-`any_of` and `all_of` combine checks into one that you can use inside others. A profile treats it as one check. A plan looks inside and can run its parts at different moments.
+`some` and `every` combine checks into one that you can use inside others. A profile treats it as one check. A plan looks inside and can run its parts at different moments.
 
 ```python
 --8<-- "tests/usage/test_orders.py:nested"

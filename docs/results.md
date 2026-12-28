@@ -76,7 +76,7 @@ Four queries check made-up orders in a PostgreSQL 16 database with 3.5 million r
 | Same machine | 1 | 2.4 ms | 2.8 ms | 2.3 ms, the written order | none |
 | Same machine | 16 | 10.0 ms | 16.9 ms | 9.2 ms, one by one in another order | 8% |
 
-Going by checks that were timed one at a time, running everything together should have been the fastest in all four rows. On the same machine it was 16% and 60% slower than the written order. There is almost nothing to wait for there, and every extra or cancelled query is work for the same processor. That is why `async_plan` runs its best options for real before it suggests one.
+Going by checks that were timed one at a time, running everything together should have been the fastest in all four rows. On the same machine it was 16% and 60% slower than the written order. There is almost nothing to wait for there, and every extra or cancelled query is work for the same processor. That is why `aio.plan` runs its best options for real before it suggests one.
 
 ## Self-tuning
 

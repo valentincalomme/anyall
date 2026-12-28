@@ -40,7 +40,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
         parser.error(f"not found: {', '.join(missing)}")
     found = find(options.paths, options.slow)
     if options.json:
-        print(found.to_json(indent=2))
+        print(found.json(indent=2))
         return
     show = [verdict for verdict, option in HIDDEN.items() if getattr(options, option[2:])]
     print(report(found, show))

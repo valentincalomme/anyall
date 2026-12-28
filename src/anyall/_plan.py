@@ -40,13 +40,16 @@ class Usage:
     cost: float
     runs: tuple[float, ...]
 
+    def data(self) -> dict[str, Any]:
+        return {"seconds": self.seconds, "cost": self.cost, "runs": list(self.runs)}
+
 
 def _record(
-    formula: Formula, split_by: Mapping[str, Callable[[Any], Any]], item: Any, rng: random.Random
+    formula: Formula, split: Mapping[str, Callable[[Any], Any]], item: Any, rng: random.Random
 ) -> Row:
     count = len(formula.checks)
     row = Row([None] * count, [0.0] * count)
-    for name, measure in split_by.items():
+    for name, measure in split.items():
         start = perf_counter()
         row.properties[name] = measure(item)
         row.property_seconds[name] = perf_counter() - start
@@ -67,12 +70,10 @@ def _record(
     return row
 
 
-def _candidate_tests(
-    rows: Sequence[Row], split_by: Mapping[str, Callable[[Any], Any]]
-) -> list[Test]:
+def _candidate_tests(rows: Sequence[Row], split: Mapping[str, Callable[[Any], Any]]) -> list[Test]:
     """Quartiles for numbers, the most common values for anything else."""
     tests = []
-    for name, measure in split_by.items():
+    for name, measure in split.items():
         values = [row.properties[name] for row in rows]
         if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values):
             ordered = sorted(values)
@@ -115,13 +116,13 @@ class Search:
         tests: Sequence[Test],
         *,
         by_cost: bool,
-        max_splits: int,
-        min_samples: int,
+        splits: int,
+        smallest: int,
     ):
         self.formula = formula
         self.tests = tests
-        self.max_splits = max_splits
-        self.min_samples = min_samples
+        self.splits = splits
+        self.smallest = smallest
         self.found: dict[tuple[Known, tuple[bool | None, ...]], tuple[Price, Tree]] = {}
         costs = [cost_of(predicate) for predicate in formula.checks]
 
@@ -194,7 +195,7 @@ class Search:
             if best is None or total < best[0]:
                 best = total, Ask(i, branches[0], branches[1])
 
-        if len(open_checks) > 1 and sum(a is not None for a in answers) < self.max_splits:
+        if len(open_checks) > 1 and sum(a is not None for a in answers) < self.splits:
             best = self._best_split(known, answers, members, best)
         assert best is not None, "the next check in the written order is always allowed"
         self.found[key] = best
@@ -214,7 +215,7 @@ class Search:
             sides = {
                 side: [p for p in members if p.answers[position] is side] for side in (True, False)
             }
-            if min(sum(p.count for p in side) for side in sides.values()) < self.min_samples:
+            if min(sum(p.count for p in side) for side in sides.values()) < self.smallest:
                 continue
             total: Price = (0.0, 0.0)
             if test.name not in measured:
@@ -288,9 +289,9 @@ class Plan(Data):
     formula: Formula
     tree: Tree
     minimise: Literal["time", "cost"]
-    current: Usage
+    before: Usage
     """The written order, on sample inputs that were not used to make the plan."""
-    expected: Usage
+    after: Usage
     """The plan, on the same inputs."""
     samples: int
 
@@ -302,9 +303,9 @@ class Plan(Data):
     def saving(self) -> float:
         """Share of the current time or cost that the plan is expected to avoid."""
         if self.minimise == "cost":
-            before, after = self.current.cost, self.expected.cost
+            before, after = self.before.cost, self.after.cost
         else:
-            before, after = self.current.seconds, self.expected.seconds
+            before, after = self.before.seconds, self.after.seconds
         return 1 - after / before if before else 0.0
 
     def __call__(self, item: Any) -> Results:
@@ -355,9 +356,6 @@ class Plan(Data):
                 self._write(rest, after, depth + 1, measured, lines)
 
     def _content(self) -> dict[str, Any]:
-        def usage(of: Usage) -> dict[str, Any]:
-            return {"seconds": of.seconds, "cost": of.cost, "runs": list(of.runs)}
-
         return {
             "name": self.__name__,
             "decide": "any" if self.group.decisive else "all",
@@ -365,8 +363,8 @@ class Plan(Data):
             "samples": self.samples,
             "saving": self.saving,
             "checks": names(self.formula),
-            "current": usage(self.current),
-            "expected": usage(self.expected),
+            "before": self.before.data(),
+            "after": self.after.data(),
             "steps": self._steps(self.tree),
             "source": self.source,
         }
@@ -390,7 +388,7 @@ class Plan(Data):
                 "no": self._steps(tree.no),
             }
         if isinstance(tree, Unseen):
-            return {"step": "written_order"}
+            return {"step": "rest"}
         return {"step": "answer", "answer": tree}
 
     def __str__(self) -> str:
@@ -398,12 +396,12 @@ class Plan(Data):
         rows += [
             (f"runs of {name}", f"{before:.2f}", f"{after:.2f}")
             for name, before, after in zip(
-                names(self.formula), self.current.runs, self.expected.runs, strict=True
+                names(self.formula), self.before.runs, self.after.runs, strict=True
             )
         ]
-        rows.append(("time", duration(self.current.seconds), duration(self.expected.seconds)))
-        if self.current.cost:
-            rows.append(("cost", f"{self.current.cost:.4g}", f"{self.expected.cost:.4g}"))
+        rows.append(("time", duration(self.before.seconds), duration(self.after.seconds)))
+        if self.before.cost:
+            rows.append(("cost", f"{self.before.cost:.4g}", f"{self.after.cost:.4g}"))
         return "\n".join(
             [
                 f"{name_of(self.group)}: {self.saving:.0%} less {self.minimise}, "
@@ -421,26 +419,26 @@ def plan(
     checks: Checks,
     samples: Iterable[Any],
     *,
-    split_by: Mapping[str, Callable[[Any], Any]] | None = None,
+    split: Mapping[str, Callable[[Any], Any]] | None = None,
     minimise: Literal["time", "cost"] = "time",
-    max_splits: int = 2,
-    min_samples: int = 30,
-    min_gain: float = 0.05,
+    splits: int = 2,
+    smallest: int = 30,
+    gain: float = 0.05,
 ) -> Plan:
     """Measure the checks on sample inputs and find the best check to run at each point.
 
     `decide` is `all` or `any`, whichever you pass the results to.
 
-    `split_by` names cheap properties of the input, such as `{"length": len}`. A
+    `split` names cheap properties of the input, such as `{"length": len}`. A
     property is only measured where the plan expects that to pay for itself.
 
     The plan is made from half of the samples. It is compared with simpler ones
-    on the other half, and only kept if it saves at least `min_gain` more.
+    on the other half, and only kept if it saves at least `gain` more.
     Every check runs on every sample, so checks must be read-only.
     """
     group = checks.grouped(decide)
     formula = Formula(group)
-    properties = dict(split_by or {})
+    properties = dict(split or {})
     rng = random.Random(0)
     rows = [_record(formula, properties, item, rng) for item in samples]
     if len(rows) < 2:
@@ -454,8 +452,8 @@ def plan(
             learned,
             tests,
             by_cost=minimise == "cost",
-            max_splits=max_splits,
-            min_samples=min_samples,
+            splits=splits,
+            smallest=smallest,
         ).run()
 
     def total(usage: Usage) -> float:
@@ -468,6 +466,6 @@ def plan(
     for candidate in ([], tests) if tests else ([],):
         tree = search(candidate)
         usage = _usage(formula, tree, held_out)
-        if total(usage) < total(expected) * (1 - min_gain):
+        if total(usage) < total(expected) * (1 - gain):
             chosen, expected = tree, usage
     return Plan(group, formula, chosen, minimise, current, expected, len(held_out))

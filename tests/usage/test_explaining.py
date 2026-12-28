@@ -1,6 +1,6 @@
 def test_explain_a_rejected_order() -> None:
     # --8<-- [start:explain]
-    from anyall import any_of, checks
+    from anyall import checks, some
 
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0
@@ -11,7 +11,7 @@ def test_explain_a_rejected_order() -> None:
     def has_phone(order: dict[str, int]) -> bool:
         return "phone" in order
 
-    order_checks = checks(has_lines, any_of(has_email, has_phone, name="reachable"))
+    order_checks = checks(has_lines, some(has_email, has_phone, name="reachable"))
 
     results = order_checks({"lines": 0})
     if not all(results):  # stops at the first failure

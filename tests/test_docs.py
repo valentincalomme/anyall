@@ -42,8 +42,10 @@ def test_pages_hold_no_python_of_their_own() -> None:
 
 
 def test_everything_public_is_documented() -> None:
-    headings = re.findall(r"^## `(\w+)", (DOCS / "reference.md").read_text("utf-8"), re.MULTILINE)
-    assert set(headings) == set(anyall.__all__)
+    page = (DOCS / "reference.md").read_text(encoding="utf-8")
+    names = re.findall(r"^## `([\w.]+)", page, re.MULTILINE)
+    public = set(anyall.__all__) | {f"aio.{name}" for name in anyall.aio.__all__}
+    assert set(names) == public
 
 
 def test_links_between_pages_work() -> None:

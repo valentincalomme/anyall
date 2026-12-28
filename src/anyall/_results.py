@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, NoReturn
 
 from anyall._checks import Group, Predicate, name_of
-from anyall._data import Data, Status, as_json
+from anyall._data import Data, Plain, Status, as_json
 from anyall._formula import Formula, Node
 from anyall._tree import Ask, Split, Tree
 
@@ -32,7 +32,7 @@ class Explanation(Data):
 
     name: str
     passed: bool | None
-    """None if it did not run or raised an error, and nothing else settled it."""
+    """None if it was skipped or raised an error, and nothing else settled it."""
     error: Exception | None = None
     parts: tuple[Explanation, ...] = ()
 
@@ -49,35 +49,35 @@ class Explanation(Data):
         if self.error is not None:
             return "error"
         if self.passed is None:
-            return "not_run"
+            return "skipped"
         return "passed" if self.passed else "failed"
 
-    def to_dict(self, *, error_messages: bool = False) -> dict[str, Any]:
+    def dict(self, *, messages: bool = False) -> Plain:
         """All of it as plain data that `json.dumps` accepts.
 
         An error is given by its type. Its message can quote the input, so it is
         only included if you ask for it.
         """
-        content = super().to_dict()
-        content["checks"] = [part._as_check(error_messages) for part in self.parts]
+        content = super().dict()
+        content["checks"] = [part._as_check(messages) for part in self.parts]
         return content
 
-    def to_json(self, *, indent: int | None = None, error_messages: bool = False) -> str:
+    def json(self, *, indent: int | None = None, messages: bool = False) -> str:
         """All of it as JSON."""
-        return as_json(self.to_dict(error_messages=error_messages), indent=indent)
+        return as_json(self.dict(messages=messages), indent=indent)
 
-    def _content(self) -> dict[str, Any]:
+    def _content(self) -> Plain:
         return {"name": self.name, "failed": self.failed}
 
-    def _as_check(self, error_messages: bool) -> dict[str, Any]:
-        content: dict[str, Any] = {
+    def _as_check(self, messages: bool) -> Plain:
+        content: Plain = {
             "name": self.name,
             "status": self.status,
             "error": type(self.error).__name__ if self.error is not None else None,
         }
-        if error_messages:
-            content["error_message"] = str(self.error) if self.error is not None else None
-        content["checks"] = [part._as_check(error_messages) for part in self.parts]
+        if messages:
+            content["message"] = str(self.error) if self.error is not None else None
+        content["checks"] = [part._as_check(messages) for part in self.parts]
         return content
 
     def __bool__(self) -> NoReturn:

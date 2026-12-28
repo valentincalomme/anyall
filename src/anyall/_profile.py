@@ -55,18 +55,18 @@ class Relation:
 
     check: str
     given: str
-    given_passed: bool
-    fail_rate: float
+    passed: bool
+    rate: float
     """Share of inputs that fail `check` when the result of `given` is known."""
-    usual_fail_rate: float
+    usual: float
     """Share of all inputs that fail `check`, where both checks ran."""
     inputs: int
 
     def __str__(self) -> str:
         return (
-            f"when {self.given} {'passes' if self.given_passed else 'fails'}, "
-            f"{self.check} fails {self.fail_rate:.0%} of the time "
-            f"({self.usual_fail_rate:.0%} overall, {self.inputs:,} inputs)"
+            f"when {self.given} {'passes' if self.passed else 'fails'}, "
+            f"{self.check} fails {self.rate:.0%} of the time "
+            f"({self.usual:.0%} overall, {self.inputs:,} inputs)"
         )
 
 
@@ -138,6 +138,16 @@ class Recording:
             for i, predicate in enumerate(self.group.checks)
         ]
 
+    def runs(self, order: Sequence[int]) -> tuple[float, ...]:
+        """How often each check would have run per input, with the checks in this order."""
+        runs = [0] * len(self.group.checks)
+        for results, count in self.counts.items():
+            for i in order:
+                runs[i] += count
+                if results[i] != UNDECIDED:
+                    break
+        return tuple(n / self.samples if self.samples else 0.0 for n in runs)
+
     def outcomes(self) -> list[Outcome]:
         """Every combination of results that was seen, most common first."""
         decided: Status = "passed" if self.group.decisive else "failed"
@@ -146,14 +156,14 @@ class Recording:
             UNDECIDED: undecided,
             DECIDED: decided,
             RAISED: "error",
-            SKIPPED: "not_run",
+            SKIPPED: "skipped",
         }
         return [
             Outcome(tuple(status[r] for r in results), count, tuple(self.patterns[results]))
             for results, count in sorted(self.counts.items(), key=lambda c: (-c[1], c[0]))
         ]
 
-    def as_data(self) -> dict[str, Any]:
+    def data(self) -> dict[str, Any]:
         """The statistics that a profile and self-tuning have in common."""
         outcomes = self.outcomes()
 
@@ -167,10 +177,10 @@ class Recording:
                     "runs": s.runs,
                     "passed": count(i, "passed"),
                     "failed": count(i, "failed"),
-                    "errors": count(i, "error"),
-                    "total_seconds": s.seconds,
-                    "mean_seconds": s.mean,
-                    "seconds_per_settled_input": s.rank if s.decided else None,
+                    "raised": count(i, "error"),
+                    "seconds": s.seconds,
+                    "mean": s.mean,
+                    "rank": s.rank if s.decided else None,
                 }
                 for i, s in enumerate(self.stats())
             ],
@@ -200,19 +210,17 @@ class Recording:
                 if not total:
                     continue
                 usual = sum(n for r, n in both.items() if r[j] == fails) / total
-                for given_passed in (True, False):
-                    known = {r: n for r, n in both.items() if (r[i] != fails) is given_passed}
+                for passed in (True, False):
+                    known = {r: n for r, n in both.items() if (r[i] != fails) is passed}
                     inputs = sum(known.values())
                     if inputs < min_inputs:
                         continue
                     rate = sum(n for r, n in known.items() if r[j] == fails) / inputs
                     if abs(rate - usual) >= min_change:
                         found.append(
-                            Relation(
-                                name_of(other), name_of(given), given_passed, rate, usual, inputs
-                            )
+                            Relation(name_of(other), name_of(given), passed, rate, usual, inputs)
                         )
-        return sorted(found, key=lambda r: -abs(r.fail_rate - r.usual_fail_rate))
+        return sorted(found, key=lambda r: -abs(r.rate - r.usual))
 
     def raises_more(self, order: Sequence[int]) -> bool:
         """Whether this order raises an error on an input where the written one does not."""
@@ -305,19 +313,19 @@ class Profile(Data):
     order: tuple[int, ...]
 
     @property
-    def current_seconds(self) -> float:
+    def before(self) -> float:
         """Mean time per input in the written order."""
         return self.recording.mean_seconds(range(len(self.order)))
 
     @property
-    def best_seconds(self) -> float:
+    def after(self) -> float:
         """Mean time per input in the suggested order."""
         return self.recording.mean_seconds(self.order)
 
     @property
     def saving(self) -> float:
         """Share of the current time that the suggested order avoids, from 0 to 1."""
-        return 1 - self.best_seconds / self.current_seconds if self.current_seconds else 0.0
+        return 1 - self.after / self.before if self.before else 0.0
 
     @property
     def stats(self) -> list[CheckStats]:
@@ -346,12 +354,12 @@ class Profile(Data):
             "name": recording.group.__name__,
             "decide": "any" if recording.group.decisive else "all",
             "samples": recording.samples,
-            "current_order": recording.names(range(len(self.order))),
-            "best_order": recording.names(self.order),
-            "current_seconds": self.current_seconds,
-            "best_seconds": self.best_seconds,
+            "written": recording.names(range(len(self.order))),
+            "best": recording.names(self.order),
+            "before": self.before,
+            "after": self.after,
             "saving": self.saving,
-            **recording.as_data(),
+            **recording.data(),
         }
 
     def __str__(self) -> str:
@@ -405,23 +413,20 @@ class Comparison(Data):
 
     kind = "comparison"
 
-    current_seconds: float
-    other_seconds: float
+    before: float
+    after: float
 
     @property
     def saving(self) -> float:
         """Share of the current time that the other version avoids. Negative if slower."""
-        return 1 - self.other_seconds / self.current_seconds if self.current_seconds else 0.0
+        return 1 - self.after / self.before if self.before else 0.0
 
     def _content(self) -> dict[str, Any]:
         return {**asdict(self), "saving": self.saving}
 
     def __str__(self) -> str:
         change = f"{abs(self.saving):.0%} {'less' if self.saving >= 0 else 'more'} time"
-        return (
-            f"current  {duration(self.current_seconds)}\n"
-            f"other    {duration(self.other_seconds)}  ({change})"
-        )
+        return f"current  {duration(self.before)}\nother    {duration(self.after)}  ({change})"
 
 
 def compare(
@@ -476,14 +481,12 @@ def _report(result: Profile) -> str:
         "",
         *table(rows),
         "",
-        f"current order  {duration(result.current_seconds)}",
+        f"current order  {duration(result.before)}",
     ]
     if result.order == tuple(range(len(stats))):
         lines.append("best order     the current one")
     else:
-        lines.append(
-            f"best order     {duration(result.best_seconds)}  ({result.saving:.0%} less time)"
-        )
+        lines.append(f"best order     {duration(result.after)}  ({result.saving:.0%} less time)")
         lines += ["", f"suggested: {result.best!r}"]
     if relations := result.relations:
         lines += ["", "related checks"]

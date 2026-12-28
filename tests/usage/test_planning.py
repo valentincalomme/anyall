@@ -22,7 +22,7 @@ def test_plan_paid_checks() -> None:
         all,
         reply_checks,
         messages,
-        split_by={"length": lambda message: len(message["text"])},
+        split={"length": lambda message: len(message["text"])},
         minimise="cost",
     )
     print(planned)

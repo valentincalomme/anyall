@@ -189,7 +189,7 @@ def test_await_is_slow_and_noted(tmp_path: Path) -> None:
     code = "async def f(x):\n    if await allowed(x) and x.active:\n        pass"
     finding = scan_one(tmp_path, code)
     assert finding.verdict is Verdict.LOOK
-    assert "uses await, so it needs `async_checks`" in [note.text for note in finding.notes]
+    assert "uses await, so it needs `aio.checks`" in [note.text for note in finding.notes]
 
 
 def test_asserts_in_a_row(tmp_path: Path) -> None:
@@ -250,7 +250,7 @@ def test_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
             {"code": "await a(x)", "speed": "slow", "reason": "await a(x)"},
             {"code": "x.b", "speed": "cheap", "reason": None},
         ],
-        "notes": [{"kind": "uses_await", "text": "uses await, so it needs `async_checks`"}],
+        "notes": [{"kind": "await", "text": "uses await, so it needs `aio.checks`"}],
     }
     assert asserts["shape"] == "asserts_in_a_row"
     assert {check["speed"] for check in asserts["checks"]} == {None}

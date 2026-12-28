@@ -8,7 +8,10 @@ from abc import ABC, abstractmethod
 from numbers import Integral, Real
 from typing import Any, ClassVar, Literal
 
-Status = Literal["passed", "failed", "error", "not_run"]
+Plain = dict[str, Any]
+"""Strings, numbers, booleans, None, lists and dicts, ready for JSON."""
+
+Status = Literal["passed", "failed", "error", "skipped"]
 """What became of a check on one input."""
 
 
@@ -23,15 +26,15 @@ class Data(ABC):
     """Tells the results apart in stored data."""
 
     @abstractmethod
-    def _content(self) -> dict[str, Any]: ...
+    def _content(self) -> Plain: ...
 
-    def to_dict(self) -> dict[str, Any]:
+    def dict(self) -> Plain:
         """All of it as plain data that `json.dumps` accepts."""
         return {"kind": self.kind, **self._content()}
 
-    def to_json(self, *, indent: int | None = None) -> str:
+    def json(self, *, indent: int | None = None) -> str:
         """All of it as JSON."""
-        return as_json(self.to_dict(), indent=indent)
+        return as_json(self.dict(), indent=indent)
 
 
 def as_json(content: dict[str, Any], *, indent: int | None) -> str:

@@ -78,7 +78,7 @@ class Group:
         for predicate in checks:
             if inspect.iscoroutinefunction(predicate):
                 # Its result would be a coroutine, which always counts as a pass.
-                raise TypeError(f"{name_of(predicate)} is async; use async_checks")
+                raise TypeError(f"{name_of(predicate)} is async; use aio.checks")
         for position, predicate in enumerate(checks):
             too_late = dependencies_of(predicate) & set(checks[position:])
             if too_late:
@@ -91,8 +91,8 @@ class Group:
                 )
         self.checks = checks
         self.decisive = decisive
-        """The result that settles the outcome: False for all_of, True for any_of."""
-        self.kind = "any_of" if decisive else "all_of"
+        """The result that settles the outcome: False for every, True for some."""
+        self.kind = "some" if decisive else "every"
         self.__name__ = name or self.kind
 
     def __call__(self, item: Any) -> bool:
@@ -107,11 +107,11 @@ class Group:
         return f"{self.kind}({', '.join(parts)})"
 
 
-def all_of(*checks: Predicate, name: str | None = None) -> Group:
-    """One check that passes if every part passes. Use it inside `checks` or `any_of`."""
+def every(*checks: Predicate, name: str | None = None) -> Group:
+    """One check that passes if every part passes. Use it inside `checks` or `some`."""
     return Group(checks, decisive=False, name=name)
 
 
-def any_of(*checks: Predicate, name: str | None = None) -> Group:
-    """One check that passes if any part passes. Use it inside `checks` or `all_of`."""
+def some(*checks: Predicate, name: str | None = None) -> Group:
+    """One check that passes if any part passes. Use it inside `checks` or `every`."""
     return Group(checks, decisive=True, name=name)

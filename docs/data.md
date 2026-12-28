@@ -3,10 +3,10 @@
 Every result is an object with typed attributes. You can print it, or pass it on as data:
 
 - `print(result)` gives the version for people
-- `result.to_dict()` gives plain Python data: dicts, lists, strings, numbers, booleans and `None`
-- `result.to_json()` gives the same as JSON
+- `result.dict()` gives plain Python data: dicts, lists, strings, numbers, booleans and `None`
+- `result.json()` gives the same as JSON
 
-This works for the results of `explain`, `profile`, `plan`, `compare`, `async_plan`, `async_compare` and the `info()` of self-tuning.
+This works for the results of `explain`, `profile`, `plan`, `compare`, `aio.plan`, `aio.compare` and the `info()` of self-tuning.
 
 ```python
 --8<-- "tests/usage/test_results_as_data.py:explain"
@@ -37,15 +37,15 @@ The JSON looks like this:
 ## What to expect
 
 - `kind` says which result it is.
-- Times are in seconds. Shares, such as `saving`, are from 0 to 1.
-- A check has the status `passed`, `failed`, `error` or `not_run`.
+- Times are in seconds, including `before`, `after`, `mean`, `rank`, `predicted` and `measured`. Shares, such as `saving`, are from 0 to 1.
+- A check has the status `passed`, `failed`, `error` or `skipped`.
 - Lists such as `results` and `seconds` in an outcome, and `runs` in a plan, follow the order of `checks`.
 - A number that does not exist is `null`, for example the time per settled input of a check that never fails.
 
 ## What is left out
 
 - **Inputs** are never included.
-- **Errors** are given by type only, because a message can quote the input. To include messages, use `to_json(error_messages=True)` on an explanation. The printed version always shows them.
+- **Errors** are given by type only, because a message can quote the input. To include messages, use `json(messages=True)` on an explanation. The printed version always shows them.
 - **The checks themselves** appear by name. So JSON cannot be turned back into checks. Give each check its own name, because two checks with the same name look alike.
 
 There is one thing to look out for. A plan that splits on a property contains the value it splits on, and that value comes from your sample. Leave out properties that hold personal data.

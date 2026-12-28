@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
-from predicate_profiler import any_of, check, checks
+from anyall import check, checks, some
 
 
 @check
@@ -23,7 +23,7 @@ def is_big(x: int) -> bool:
     return x > 100
 
 
-number_checks = checks(is_number, is_positive, any_of(is_even, is_big, name="shape"))
+number_checks = checks(is_number, is_positive, some(is_even, is_big, name="shape"))
 
 
 def counted(ran: list[str], name: str, result: bool) -> Callable[[object], bool]:
@@ -72,14 +72,14 @@ def test_shows_every_failure_not_only_the_first() -> None:
 def test_showing_the_results_runs_nothing() -> None:
     results = number_checks(-3)
     assert not all(results)
-    assert "not run  shape" in repr(results)
+    assert "skipped  shape" in repr(results)
 
 
 def test_a_check_does_not_run_without_what_it_relies_on() -> None:
     results = number_checks("text")
     assert next(iter(results)) is False
     explanation = results.explain()
-    assert "not run  is_positive" in str(explanation)
+    assert "skipped  is_positive" in str(explanation)
     assert "error      is_even: TypeError" in str(explanation)
 
 

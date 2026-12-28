@@ -2,7 +2,7 @@ import json
 
 
 def test_results_as_data() -> None:
-    from predicate_profiler import checks, profile
+    from anyall import checks, profile
 
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0
@@ -17,14 +17,14 @@ def test_results_as_data() -> None:
     explanation = order_checks(order).explain()
 
     print(explanation)  # for people
-    explanation.to_json()  # for a log or another system
+    explanation.json()  # for a log or another system
     # --8<-- [end:explain]
-    assert json.loads(explanation.to_json())["failed"] == ["in_stock"]
+    assert json.loads(explanation.json())["failed"] == ["in_stock"]
 
     sample_orders = [{"lines": n % 5} for n in range(100)]
 
     # --8<-- [start:analyse]
-    data = profile(all, order_checks, sample_orders).to_dict()
+    data = profile(all, order_checks, sample_orders).dict()
 
     both_passed = sum(
         outcome["inputs"]

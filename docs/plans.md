@@ -22,9 +22,9 @@ A property helps when it predicts a different best order. That is the case if a 
 
 ## Properties are only measured when they pay off
 
-`split_by` offers properties, it does not force them. A property is measured at the point in the plan where it helps, and only for the inputs that get there. Its own time counts against it.
+`split` offers properties, it does not force them. A property is measured at the point in the plan where it helps, and only for the inputs that get there. Its own time counts against it.
 
-Many properties would seem useful by chance. That is why half of the samples make the plan and the other half judge it. A plan with properties has to beat the plan without them by at least 5% on that second half. Change this with `min_gain`.
+Many properties would seem useful by chance. That is why half of the samples make the plan and the other half judge it. A plan with properties has to beat the plan without them by at least 5% on that second half. Change this with `gain`.
 
 ## Limits
 

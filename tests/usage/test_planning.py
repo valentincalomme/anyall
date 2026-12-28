@@ -6,7 +6,7 @@ def test_plan_paid_checks() -> None:
     messages: list[dict[str, Any]] = model
 
     # --8<-- [start:plan]
-    from predicate_profiler import check, checks, plan
+    from anyall import check, checks, plan
 
     @check(cost=0.010)  # a large language model, in dollars per call
     def on_topic(message: dict[str, Any]) -> bool:
@@ -22,7 +22,7 @@ def test_plan_paid_checks() -> None:
         all,
         reply_checks,
         messages,
-        split_by={"length": lambda message: len(message["text"])},
+        split={"length": lambda message: len(message["text"])},
         minimise="cost",
     )
     print(planned)

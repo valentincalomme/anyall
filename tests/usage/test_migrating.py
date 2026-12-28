@@ -5,7 +5,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from predicate_profiler.__main__ import main
+from anyall.__main__ import main
 
 HERE = Path(__file__).parent
 
@@ -30,7 +30,7 @@ def can_ship(order: dict[str, Any]) -> bool:
 
 def test_move_early_returns_into_checks() -> None:
     # --8<-- [start:after]
-    from predicate_profiler import checks
+    from anyall import checks
 
     def is_paid(order: dict[str, Any]) -> bool:
         return bool(order["paid"])
@@ -67,7 +67,7 @@ def test_a_better_order_by_hand() -> None:
 
 
 def test_do_not_build_a_list_first() -> None:
-    from predicate_profiler import checks
+    from anyall import checks
 
     order = {"postcode": 0, "amount": 1}
     shipping_checks = checks(address_exists, in_stock)
@@ -81,7 +81,7 @@ def test_do_not_build_a_list_first() -> None:
 
 def test_several_inputs() -> None:
     # --8<-- [start:inputs]
-    from predicate_profiler import checks
+    from anyall import checks
 
     class Edit(NamedTuple):
         user: str
@@ -111,7 +111,7 @@ def test_several_inputs() -> None:
 
 
 def test_checks_that_use_await() -> None:
-    from predicate_profiler import async_all, async_checks
+    from anyall import aio
 
     async def has_account(user: str) -> bool:
         return user != "guest"
@@ -123,10 +123,10 @@ def test_checks_that_use_await() -> None:
     async def can_download_before(user: str) -> bool:
         return await has_account(user) and await has_paid(user)
 
-    download_checks = async_checks(has_account, has_paid)
+    download_checks = aio.checks(has_account, has_paid)
 
     async def can_download(user: str) -> bool:
-        return await async_all(download_checks(user))
+        return await aio.all(download_checks(user))
 
     # --8<-- [end:async]
 
@@ -138,7 +138,7 @@ def test_checks_that_use_await() -> None:
 
 
 def test_keep_a_message_per_check() -> None:
-    from predicate_profiler import checks
+    from anyall import checks
 
     order = {"postcode": 1234, "amount": 9}
 

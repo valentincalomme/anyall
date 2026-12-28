@@ -30,7 +30,7 @@ from datatrove.pipeline.filters import (
     GopherRepetitionFilter,
 )
 
-from predicate_profiler import checks, profile
+from anyall import checks, profile
 
 PROFILED, FRESH, REPEATS = 2000, 2500, 3
 
@@ -112,8 +112,8 @@ def main():
                 "measured_saving": 1 - median["suggested"] / median["current"],
                 "ms_per_page": {n: [s * 1000 for s in each] for n, each in seconds.items()},
                 "predicted_ms": {
-                    "current": result.current_seconds * 1000,
-                    "suggested": result.best_seconds * 1000,
+                    "current": result.before * 1000,
+                    "suggested": result.after * 1000,
                 },
                 "kept": runs["current"][0]["kept"],
                 "pages": FRESH,

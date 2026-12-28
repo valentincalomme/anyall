@@ -3,7 +3,7 @@ import asyncio
 
 def test_fan_out_or_wait() -> None:
     # --8<-- [start:define]
-    from predicate_profiler import async_all, async_checks, check, together
+    from anyall import aio, check
 
     async def customer_exists(order: dict[str, int]) -> bool:
         await asyncio.sleep(0.002)  # queries a database
@@ -18,10 +18,10 @@ def test_fan_out_or_wait() -> None:
         await asyncio.sleep(0.002)
         return order["lines"] < 3
 
-    order_checks = async_checks(customer_exists, together(within_credit, in_stock))
+    order_checks = aio.checks(customer_exists, aio.together(within_credit, in_stock))
 
     async def accept(order: dict[str, int]) -> bool:
-        return await async_all(order_checks(order))
+        return await aio.all(order_checks(order))
 
     # --8<-- [end:define]
     good = {"customer": 1, "total": 10, "lines": 1}
@@ -30,7 +30,7 @@ def test_fan_out_or_wait() -> None:
     async def show(order: dict[str, int]) -> list[str]:
         # --8<-- [start:explain]
         results = order_checks(order)
-        if not await async_all(results):
+        if not await aio.all(results):
             print(await results.explain())
         # --8<-- [end:explain]
         return (await results.explain()).failed
@@ -41,11 +41,9 @@ def test_fan_out_or_wait() -> None:
 
     async def suggest() -> None:
         # --8<-- [start:plan]
-        from predicate_profiler import async_plan
-
-        made = await async_plan(all, order_checks, sample_orders, max_calls=2.5, clients=4)
+        made = await aio.plan(all, order_checks, sample_orders, calls=2.5, clients=4)
         print(made)
         # --8<-- [end:plan]
-        assert made.chosen.calls <= 2.5
+        assert made.after.calls <= 2.5
 
     asyncio.run(suggest())

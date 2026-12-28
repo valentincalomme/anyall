@@ -1,4 +1,4 @@
-"""The command line: `python -m predicate_profiler find src`."""
+"""The command line: `python -m anyall find src`."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from predicate_profiler._find import HIDDEN, find, report
+from anyall._find import HIDDEN, find, report
 
 
 def make_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m predicate_profiler")
+    parser = argparse.ArgumentParser(prog="python -m anyall")
     commands = parser.add_subparsers(dest="command", required=True)
     finding = commands.add_parser(
         "find",
@@ -40,7 +40,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
         parser.error(f"not found: {', '.join(missing)}")
     found = find(options.paths, options.slow)
     if options.json:
-        print(found.to_json(indent=2))
+        print(found.json(indent=2))
         return
     show = [verdict for verdict, option in HIDDEN.items() if getattr(options, option[2:])]
     print(report(found, show))

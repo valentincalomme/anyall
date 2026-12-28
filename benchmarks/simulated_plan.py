@@ -12,7 +12,7 @@ import json
 import random
 from collections import Counter
 
-from predicate_profiler import any_of, check, checks, plan, profile
+from anyall import check, checks, plan, profile, some
 
 calls = Counter()
 
@@ -30,7 +30,7 @@ PRICES = {"is_polite": 0.2, "answers_question": 1.0, "is_customer": 0.01, "is_pa
 reply_checks = checks(
     fake_check("answers_question", PRICES["answers_question"]),
     fake_check("is_polite", PRICES["is_polite"]),
-    any_of(
+    some(
         fake_check("is_partner", PRICES["is_partner"]),
         fake_check("is_customer", PRICES["is_customer"]),
         name="is_known",
@@ -64,7 +64,7 @@ def main():
     fresh = [message(rng) for _ in range(20_000)]
     order = plan(all, reply_checks, samples, minimise="cost")
     tree = plan(
-        all, reply_checks, samples, split_by={"length": lambda m: m["length"]}, minimise="cost"
+        all, reply_checks, samples, split={"length": lambda m: m["length"]}, minimise="cost"
     )
     print(profile(all, reply_checks, samples), tree, sep="\n\n")
     expected, results = {}, {}
@@ -73,7 +73,7 @@ def main():
     for name, version in versions.items():
         answers[name], cost, used = spend(version, fresh)
         results[name] = {"cost": round(cost, 4), "calls": used}
-        expected[name] = version.expected.cost if version is not reply_checks else tree.current.cost
+        expected[name] = version.after.cost if version is not reply_checks else tree.before.cost
     assert len({tuple(a) for a in answers.values()}) == 1
     print(json.dumps({"expected": expected, "measured": results}, indent=2))
 

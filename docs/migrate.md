@@ -33,7 +33,7 @@ The iterable adds about 4 µs per input with three checks. To win that back, a c
 This command reads your code and lists places with several checks. A place in the list is a reason to look, not a reason to move it. It never runs or imports the code.
 
 ```bash
-python -m predicate_profiler find src
+python -m anyall find src
 ```
 
 Take this file as an example:
@@ -64,13 +64,13 @@ It looks inside the functions that a check calls, also in other files that you p
 Speeds are guesses, based on names such as `httpx.get` or `db.execute`. If you know that a function is slow, say so with `--slow`, as often as you need:
 
 ```bash
-python -m predicate_profiler find src --slow in_stock --slow has_permission
+python -m anyall find src --slow in_stock --slow has_permission
 ```
 
 Use `--json` to pass the findings to another tool. It prints one object with the counts and every finding, also the groups that the report only counts. File paths and pieces of your source code are part of it. The format follows the same rules as [the other results](data.md).
 
 ```bash
-python -m predicate_profiler find src --json > findings.json
+python -m anyall find src --json > findings.json
 ```
 
 | Key | Meaning |
@@ -80,7 +80,7 @@ python -m predicate_profiler find src --json > findings.json
 | `findings` | one object per place: `path`, `line`, `where`, `shape`, `verdict`, `reason`, `checks` and `notes` |
 | `findings[].verdict` | `look`, `unclear`, `leave` or `test` |
 | `findings[].checks` | the `code` of each check, its guessed `speed` (`cheap`, `unclear`, `slow`, or `null` for asserts) and the `reason` |
-| `findings[].notes` | a `kind`, such as `uses_await` or `several_inputs`, and a `text` for people |
+| `findings[].notes` | a `kind`, such as `await` or `several_inputs`, and a `text` for people |
 | `unread` | `path` and `error` of each file that could not be read |
 
 The notes in the report point to what needs care when you move the checks. They are explained below.
@@ -142,13 +142,13 @@ A check takes one input. Put the values that belong together in one object:
 
 ### Checks that use await
 
-Use `async_checks` and `async_all` instead of `checks` and `all`. The checks still run one by one, in the order you wrote:
+Use `aio.checks` and `aio.all` instead of `checks` and `all`. The checks still run one by one, in the order you wrote:
 
 ```python
 --8<-- "tests/usage/test_migrating.py:async"
 ```
 
-After that, [a plan](async.md#let-a-plan-choose) can suggest which checks to run together. Before you use `together`, make sure that the checks do not share one database connection or session, because many database libraries allow only one query at a time on each.
+After that, [a plan](async.md#let-a-plan-choose) can suggest which checks to run together. Before you use `aio.together`, make sure that the checks do not share one database connection or session, because many database libraries allow only one query at a time on each.
 
 ### A different message or error for each check
 

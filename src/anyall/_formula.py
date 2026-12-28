@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from predicate_profiler._checks import Group, Predicate, dependencies_of, name_of
+from anyall._checks import Group, Predicate, dependencies_of, name_of
 
 Known = Sequence[bool | None]
 """The result of each check so far, or None if it has not run."""

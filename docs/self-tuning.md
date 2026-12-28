@@ -2,7 +2,7 @@
 
 A good order can go out of date. A lookup slows down as its table fills and speeds up again once it has an index. A changed regex takes longer. Other inputs start to come in.
 
-`self_tuning` keeps measuring while your code runs, and changes the order when another one is clearly faster. It is an option: `checks` always keeps the order you wrote.
+`tune` keeps measuring while your code runs, and changes the order when another one is clearly faster. It is an option: `checks` always keeps the order you wrote.
 
 ```python
 --8<-- "tests/usage/test_self_tuning.py:define"
@@ -20,7 +20,7 @@ After every 20 explored inputs, it looks for a better order and switches if that
 --8<-- "tests/usage/test_self_tuning.py:control"
 ```
 
-Each change is logged to the `predicate_profiler` logger.
+Each change is logged to the `anyall` logger.
 
 ## What it costs
 

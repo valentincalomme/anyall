@@ -1,4 +1,4 @@
-# predicate-profiler
+# anyall
 
 This is a hobby project about the order of the checks in `all` and `any`.
 
@@ -12,7 +12,7 @@ With this package you define your checks once, and then:
 - **plan** them: which check to run next, given what is already known
 
 !!! note "Prototype"
-    The name and the API can still change.
+    The API can still change.
 
 ## What to expect
 

@@ -5,7 +5,7 @@ uv run benchmarks/overhead.py
 
 from timeit import repeat
 
-from predicate_profiler import checks
+from anyall import checks
 
 
 def one(x):

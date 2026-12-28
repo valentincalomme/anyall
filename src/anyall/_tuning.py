@@ -11,10 +11,11 @@ from threading import Lock
 from time import monotonic, perf_counter
 from typing import Any, Literal
 
-from predicate_profiler._checks import cost_of
-from predicate_profiler._data import Data
-from predicate_profiler._formula import Node
-from predicate_profiler._profile import (
+from anyall._checks import cost_of
+from anyall._data import Data
+from anyall._formula import Node
+from anyall._plan import Usage
+from anyall._profile import (
     DECIDED,
     RAISED,
     SKIPPED,
@@ -23,10 +24,10 @@ from predicate_profiler._profile import (
     Recording,
     shuffled,
 )
-from predicate_profiler._report import duration
-from predicate_profiler._results import Checks, Decide, Results
+from anyall._report import duration
+from anyall._results import Checks, Decide, Results
 
-logger = logging.getLogger("predicate_profiler")
+logger = logging.getLogger("anyall")
 
 MIN_SAMPLES = 50
 """Explored inputs needed before the order may change."""
@@ -61,17 +62,17 @@ class TuningInfo(Data):
     explored: int
     changes: int
     """How often the order changed."""
-    explore_rate: float
+    rate: float
     """Share of inputs that is explored now."""
     extra: float
     """What exploring adds, as a share of what the checks take without it."""
     profile: Profile
     """The statistics that are kept now, with the order in use."""
     minimise: Literal["time", "cost"]
-    written_cost: float
-    """Mean cost per input in the written order."""
-    cost: float
-    """Mean cost per input in the order in use."""
+    before: Usage
+    """The written order, on the explored inputs that are kept."""
+    after: Usage
+    """The order in use, on the same inputs."""
 
     def _content(self) -> dict[str, Any]:
         profile, recording = self.profile, self.profile.recording
@@ -82,24 +83,22 @@ class TuningInfo(Data):
             "inputs": self.inputs,
             "explored": self.explored,
             "changes": self.changes,
-            "explore_rate": self.explore_rate,
+            "rate": self.rate,
             "extra": self.extra,
             "samples": recording.samples,
-            "written_order": recording.names(range(len(profile.order))),
+            "written": recording.names(range(len(profile.order))),
             "order": recording.names(profile.order),
-            "written_seconds": profile.current_seconds,
-            "seconds": profile.best_seconds,
-            "written_cost": self.written_cost,
-            "cost": self.cost,
-            **recording.as_data(),
+            "before": self.before.data(),
+            "after": self.after.data(),
+            **recording.data(),
         }
 
     def __str__(self) -> str:
         profile = self.profile
         if self.minimise == "time":
-            written, in_use = profile.current_seconds, profile.best_seconds
+            written, in_use = self.before.seconds, self.after.seconds
         else:
-            written, in_use = self.written_cost, self.cost
+            written, in_use = self.before.cost, self.after.cost
 
         def amount(value: float) -> str:
             return duration(value) if self.minimise == "time" else f"cost {value:.4g}"
@@ -107,7 +106,7 @@ class TuningInfo(Data):
         return "\n".join(
             [
                 f"{self.inputs:,} inputs, {self.explored:,} explored "
-                f"(now {self.explore_rate:.1%}, adding {self.extra:.1%})",
+                f"(now {self.rate:.1%}, adding {self.extra:.1%})",
                 f"written order  {amount(written)}",
                 f"order in use   {amount(in_use)}  "
                 f"({self.changes} changes, {profile.recording.samples} explored inputs kept)",
@@ -209,8 +208,8 @@ class TunedChecks:
         *,
         explore: float,
         window: int,
-        expire_after: float | None,
-        min_gain: float,
+        ttl: float | None,
+        gain: float,
         minimise: Literal["time", "cost"],
     ):
         if not 0 <= explore <= 1:
@@ -229,8 +228,8 @@ class TunedChecks:
         self.decisive = self._group.decisive
         self.needs = Recording(self._group).needs
         self._explore = explore
-        self._expire_after = expire_after
-        self._min_gain = min_gain
+        self._ttl = ttl
+        self._gain = gain
         self._observed: deque[Observation] = deque(maxlen=window)
         self._search_every = max(1, window // 10)
         self._lock = Lock()
@@ -259,17 +258,23 @@ class TunedChecks:
         """What it has done so far, and the statistics it keeps now."""
         with self._lock:
             self._drop_expired()
-            costs = self._recording("cost")
+            times, costs = self._recording("time"), self._recording("cost")
+
+            def usage(order: Sequence[int]) -> Usage:
+                return Usage(
+                    times.mean_seconds(order), costs.mean_seconds(order), times.runs(order)
+                )
+
             return TuningInfo(
                 inputs=self._inputs,
                 explored=self._explored,
                 changes=self._changes,
-                explore_rate=self._rate,
+                rate=self._rate,
                 extra=self._rate * self._extra,
-                profile=Profile(self._recording("time"), self.order),
+                profile=Profile(times, self.order),
                 minimise=self.minimise,
-                written_cost=costs.mean_seconds(range(len(self.order))),
-                cost=costs.mean_seconds(self.order),
+                before=usage(range(len(self.order))),
+                after=usage(self.order),
             )
 
     def learn(self, observation: Observation) -> None:
@@ -285,8 +290,8 @@ class TunedChecks:
             self._learning += perf_counter() - start
 
     def _drop_expired(self) -> None:
-        if self._expire_after is not None:
-            oldest = monotonic() - self._expire_after
+        if self._ttl is not None:
+            oldest = monotonic() - self._ttl
             while self._observed and self._observed[0].at < oldest:
                 self._observed.popleft()
 
@@ -304,7 +309,7 @@ class TunedChecks:
         recording = self._recording(self.minimise)
         order = recording.best_order(max_exact=MAX_EXACT_CHECKS)
         now, then = recording.total_seconds(self.order), recording.total_seconds(order)
-        if then < now * (1 - self._min_gain) or recording.raises_more(self.order):
+        if then < now * (1 - self._gain) or recording.raises_more(self.order):
             self.order = order
             self._changes += 1
             logger.info("%s now runs as %r", self.__name__, Profile(recording, order).best)
@@ -329,17 +334,17 @@ class TunedChecks:
 
     def __repr__(self) -> str:
         parts: Sequence[Any] = self._group.checks
-        return f"self_tuning({Checks([parts[p] for p in self.order])!r})"
+        return f"tune({Checks([parts[p] for p in self.order])!r})"
 
 
-def self_tuning(
+def tune(
     decide: Decide,
     checks: Checks,
     *,
     explore: float = 0.02,
     window: int = 200,
-    expire_after: float | None = None,
-    min_gain: float = 0.05,
+    ttl: float | None = None,
+    gain: float = 0.05,
     minimise: Literal["time", "cost"] = "time",
 ) -> TunedChecks:
     """Let checks measure themselves in use, and change their own order.
@@ -348,7 +353,7 @@ def self_tuning(
     check runs, in random order, so that later checks are observed too.
 
     `explore` limits what that may add, as a share of the usual time or cost.
-    `window` is how many explored inputs to remember. `expire_after` forgets
+    `window` is how many explored inputs to remember. `ttl` forgets
     them after that many seconds.
     """
     return TunedChecks(
@@ -356,7 +361,7 @@ def self_tuning(
         checks,
         explore=explore,
         window=window,
-        expire_after=expire_after,
-        min_gain=min_gain,
+        ttl=ttl,
+        gain=gain,
         minimise=minimise,
     )

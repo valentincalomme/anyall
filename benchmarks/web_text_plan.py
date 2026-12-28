@@ -14,7 +14,7 @@ from time import perf_counter
 from datatrove.utils.text import split_into_parts
 from web_text import FILTERS, group_of, read
 
-from predicate_profiler import plan
+from anyall import plan
 
 SAMPLES, FRESH = 1600, 1600
 PROPERTIES = {"length": len, "lines": lambda text: text.count("\n")}
@@ -26,8 +26,8 @@ def main():
     group = group_of([name for name in FILTERS if name not in left_out])
     for page in pages[-200:]:
         all(group(page))
-    order = plan(all, group, pages[:SAMPLES], min_gain=0)
-    tree = plan(all, group, pages[:SAMPLES], split_by=PROPERTIES, min_gain=0)
+    order = plan(all, group, pages[:SAMPLES], gain=0)
+    tree = plan(all, group, pages[:SAMPLES], split=PROPERTIES, gain=0)
     versions = {"written order": group, "best order": order, "tree": tree}
     spent = dict.fromkeys(versions, 0.0)
     for page in pages[SAMPLES:]:
@@ -41,9 +41,9 @@ def main():
     print(order, tree, sep="\n\n", file=sys.stderr)
     measured = {name: seconds / FRESH * 1000 for name, seconds in spent.items()}
     expected = {
-        "written order": tree.current.seconds * 1000,
-        "best order": order.expected.seconds * 1000,
-        "tree": tree.expected.seconds * 1000,
+        "written order": tree.before.seconds * 1000,
+        "best order": order.after.seconds * 1000,
+        "tree": tree.after.seconds * 1000,
     }
     print(json.dumps({"expected_ms": expected, "measured_ms": measured}, indent=2))
 

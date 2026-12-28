@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import Checks, all_of, any_of, check, checks, plan, profile
-from predicate_profiler._checks import Predicate
+from anyall import Checks, check, checks, every, plan, profile, some
+from anyall._checks import Predicate
 
 Item = dict[str, Any]
 
@@ -36,7 +36,7 @@ def nested() -> tuple[Checks, dict[str, float]]:
     b, c = fake("b", costs["b"]), fake("c", costs["c"])
     d = fake("d", costs["d"], after=(a,))
     e = fake("e", costs["e"])
-    return checks(a, any_of(b, c, d), e, name="nested"), costs
+    return checks(a, some(b, c, d), e, name="nested"), costs
 
 
 def make_items(seed: int, count: int, *, errors: bool = False) -> list[Item]:
@@ -60,11 +60,9 @@ def size(item: Item) -> int:
 @pytest.mark.parametrize("seed", range(8))
 def test_a_plan_always_gives_the_same_answer(seed: int) -> None:
     group, _ = nested()
-    made = plan(
-        all, group, make_items(seed, 60), split_by={"size": size}, minimise="cost", min_samples=5
-    )
+    made = plan(all, group, make_items(seed, 60), split={"size": size}, minimise="cost", smallest=5)
     scope: dict[str, Any] = {p.__name__: p for p in made.formula.checks}
-    scope |= {"size": size, "any_of": any_of}
+    scope |= {"size": size, "some": some}
     exec(made.source, scope)
     for item in make_items(seed + 100, 300):  # includes combinations the plan never saw
         assert run(made, item)[0] == run(group, item)[0]
@@ -74,8 +72,8 @@ def test_a_plan_always_gives_the_same_answer(seed: int) -> None:
 def test_expected_cost_is_what_the_plan_costs() -> None:
     group, costs = nested()
     items, fresh = make_items(1, 2000), make_items(2, 4000)
-    made = plan(all, group, items, split_by={"size": size}, minimise="cost")
-    for function, usage in ((group, made.current), (made, made.expected)):
+    made = plan(all, group, items, split={"size": size}, minimise="cost")
+    for function, usage in ((group, made.before), (made, made.after)):
         spent = [sum(costs[name] for name in run(function, item)[1]) for item in fresh]
         assert usage.cost == pytest.approx(sum(spent) / len(spent), rel=0.1)
     assert made.saving > 0.2
@@ -103,15 +101,15 @@ def by_kind() -> tuple[Checks, list[Item]]:
 
 def test_splits_on_a_property_that_pays_off() -> None:
     group, items = by_kind()
-    made = plan(all, group, items, split_by={"kind": lambda item: item["kind"]}, minimise="cost")
-    assert made.expected.cost == 1.0
+    made = plan(all, group, items, split={"kind": lambda item: item["kind"]}, minimise="cost")
+    assert made.after.cost == 1.0
     assert "if kind ==" in made.source
 
 
 def test_ignores_a_property_that_says_nothing() -> None:
     group, items = by_kind()
     noise = random.Random(1)
-    made = plan(all, group, items, split_by={"noise": lambda item: noise.random()}, minimise="cost")
+    made = plan(all, group, items, split={"noise": lambda item: noise.random()}, minimise="cost")
     assert "noise" not in made.source
 
 
@@ -121,16 +119,16 @@ def test_leaves_out_a_property_that_costs_more_than_it_saves() -> None:
         return str(item["kind"])
 
     group, items = by_kind()
-    assert "kind =" not in plan(all, group, items[:100], split_by={"kind": slow_kind}).source
+    assert "kind =" not in plan(all, group, items[:100], split={"kind": slow_kind}).source
 
 
 def test_rejects_what_it_cannot_plan() -> None:
     inside = fake("inside", 1)
     outside = fake("outside", 1, after=(inside,))
     with pytest.raises(ValueError, match="inside another group"):
-        plan(all, checks(any_of(inside, fake("other", 1)), outside), make_items(0, 4))
+        plan(all, checks(some(inside, fake("other", 1)), outside), make_items(0, 4))
     with pytest.raises(ValueError, match="twice"):
-        plan(all, checks(inside, any_of(inside)), make_items(0, 4))
+        plan(all, checks(inside, some(inside)), make_items(0, 4))
     with pytest.raises(ValueError, match="two samples"):
         plan(all, checks(inside), [])
 
@@ -159,8 +157,8 @@ def test_without_properties_it_finds_the_same_order_as_a_profile() -> None:
 
 def test_a_plan_for_any_gives_the_same_answer() -> None:
     a, b, c = (fake(name, cost) for name, cost in (("a", 20.0), ("b", 1.0), ("c", 3.0)))
-    parts = checks(a, all_of(b, c), name="either")
-    made = plan(any, parts, make_items(0, 200), split_by={"size": size}, minimise="cost")
+    parts = checks(a, every(b, c), name="either")
+    made = plan(any, parts, make_items(0, 200), split={"size": size}, minimise="cost")
     scope: dict[str, Any] = {p.__name__: p for p in made.formula.checks}
     exec(made.source, scope | {"size": size}, scope)
     assert made.saving > 0
@@ -169,7 +167,7 @@ def test_a_plan_for_any_gives_the_same_answer() -> None:
 
 
 def test_a_plan_made_for_all_still_answers_any() -> None:
-    group = checks(fake("a", 5.0), fake("b", 1.0), any_of(fake("c", 1.0), fake("e", 1.0)))
+    group = checks(fake("a", 5.0), fake("b", 1.0), some(fake("c", 1.0), fake("e", 1.0)))
     made = plan(all, group, make_items(0, 200), minimise="cost")
     for item in make_items(9, 200):
         assert any(made(item)) == any(group(item))

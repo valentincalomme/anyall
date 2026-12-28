@@ -11,7 +11,7 @@ import random
 import sys
 from time import sleep
 
-from predicate_profiler import check, checks, compare, profile
+from anyall import check, checks, compare, profile
 
 PROFILED, FRESH = 1500, 6000
 
@@ -96,10 +96,10 @@ def main():
                 "suggested": repr(result.best),
                 "predicted_saving": result.saving,
                 "measured_saving": timed.saving,
-                "predicted_current_ms": result.current_seconds * 1000,
-                "predicted_best_ms": result.best_seconds * 1000,
-                "current_ms": timed.current_seconds * 1000,
-                "best_ms": timed.other_seconds * 1000,
+                "predicted_current_ms": result.before * 1000,
+                "predicted_best_ms": result.after * 1000,
+                "current_ms": timed.before * 1000,
+                "best_ms": timed.after * 1000,
             }
         )
     print(json.dumps(results, indent=2))

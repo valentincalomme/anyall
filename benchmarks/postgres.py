@@ -18,7 +18,7 @@ import sys
 
 import asyncpg
 
-from predicate_profiler import async_checks, async_compare, async_plan
+from anyall import aio
 
 SETUP = """
 drop schema if exists predicate_bench cascade;
@@ -73,7 +73,7 @@ within_credit = query(
 in_stock = query(
     "in_stock", "select sum(amount) >= $2 from movements where product = $1", "product", "quantity"
 )
-order_checks = async_checks(
+order_checks = aio.checks(
     customer_active, no_disputes, within_credit, in_stock, name="order_checks"
 )
 
@@ -103,16 +103,16 @@ async def main():
     for order in orders(rng, 300):  # warm up the caches and the connections
         await order_checks(order).explain()
     samples = orders(rng, 1000)
-    predicted = await async_plan(all, order_checks, samples, timed_options=0)
+    predicted = await aio.plan(all, order_checks, samples, trials=0)
     measured = []
     for clients in (1, 16):
         plans = {
             "predicted only": predicted,
-            "timed": await async_plan(all, order_checks, samples, clients=clients),
+            "timed": await aio.plan(all, order_checks, samples, clients=clients),
         }
         print(f"{clients} clients", plans["timed"], sep="\n", file=sys.stderr)
         for name, made in plans.items():
-            timed = await async_compare(
+            timed = await aio.compare(
                 all, order_checks, made.best, orders(rng, 4000), clients=clients
             )
             measured.append(
@@ -120,8 +120,8 @@ async def main():
                     "clients": clients,
                     "plan": name,
                     "checks": repr(made.best),
-                    "written_ms": round(timed.current_seconds * 1000, 3),
-                    "plan_ms": round(timed.other_seconds * 1000, 3),
+                    "written_ms": round(timed.before * 1000, 3),
+                    "plan_ms": round(timed.after * 1000, 3),
                     "saving": round(timed.saving, 3),
                 }
             )

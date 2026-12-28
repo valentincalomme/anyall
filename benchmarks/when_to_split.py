@@ -11,7 +11,7 @@ import random
 from concurrent.futures import ProcessPoolExecutor
 from time import perf_counter, sleep
 
-from predicate_profiler import checks, plan
+from anyall import checks, plan
 
 SAMPLES, FRESH = 1000, 2000
 
@@ -61,8 +61,8 @@ def measure(name):
     parts = checks(run_check(0), run_check(1), name="both")
     samples = [make(CASES[name], rng) for _ in range(SAMPLES)]
     fresh = [make(CASES[name], rng) for _ in range(FRESH)]
-    order = plan(all, parts, samples, min_gain=0)
-    tree = plan(all, parts, samples, split_by={"kind": lambda item: item["kind"]})
+    order = plan(all, parts, samples, gain=0)
+    tree = plan(all, parts, samples, split={"kind": lambda item: item["kind"]})
     spent = []
     for version in (order, tree):
         start = perf_counter()

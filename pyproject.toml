@@ -1,5 +1,5 @@
 [project]
-name = "predicate-profiler"
+name = "anyall"
 version = "0.1.0.dev0"
 description = "Hobby project: find a good order for the checks in all and any."
 readme = "README.md"

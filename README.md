@@ -1,4 +1,4 @@
-# predicate-profiler
+# anyall
 
 A hobby project about the order of the checks in `all` and `any`.
 
@@ -24,9 +24,9 @@ This was built to see if it could be built, and to learn about measuring and imp
 
 The order of checks is usually far down the list of things to optimise. First ask whether you need the check at all, and whether the check itself can be faster. In the [measurements](docs/results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
 
-This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md).
+This is a prototype, so names of functions can still change. Start with [docs/index.md](docs/index.md).
 
-To find conditions in your own code where the order may matter, run `python -m predicate_profiler find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
+To find conditions in your own code where the order may matter, run `python -m anyall find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
 
 ## Work on it
 

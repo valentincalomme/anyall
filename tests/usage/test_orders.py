@@ -5,7 +5,7 @@ import pytest
 
 def test_validate_an_order() -> None:
     # --8<-- [start:define]
-    from predicate_profiler import checks
+    from anyall import checks
 
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0
@@ -27,7 +27,7 @@ def test_validate_an_order() -> None:
     sample_orders = [{"lines": n % 5, "postcode": 1234} for n in range(100)]
 
     # --8<-- [start:profile]
-    from predicate_profiler import profile
+    from anyall import profile
 
     result = profile(all, order_checks, sample_orders)
     print(result)
@@ -36,13 +36,13 @@ def test_validate_an_order() -> None:
 
     # --8<-- [start:relations]
     for relation in result.relations:
-        print(relation.check, relation.given, relation.fail_rate)
+        print(relation.check, relation.given, relation.rate)
     # --8<-- [end:relations]
 
     fresh_orders = sample_orders
 
     # --8<-- [start:compare]
-    from predicate_profiler import compare
+    from anyall import compare
 
     timed = compare(all, order_checks, result.best, fresh_orders)
     assert timed.saving > 0
@@ -51,7 +51,7 @@ def test_validate_an_order() -> None:
 
 def test_dependencies() -> None:
     # --8<-- [start:after]
-    from predicate_profiler import check, checks
+    from anyall import check, checks
 
     @check
     def is_number(value: object) -> bool:
@@ -74,7 +74,7 @@ def test_dependencies() -> None:
 
 def test_any_of_inside_checks() -> None:
     # --8<-- [start:nested]
-    from predicate_profiler import any_of, checks
+    from anyall import checks, some
 
     def is_active(user: dict[str, bool]) -> bool:
         return user["active"]
@@ -85,7 +85,7 @@ def test_any_of_inside_checks() -> None:
     def is_admin(user: dict[str, bool]) -> bool:
         return user["admin"]
 
-    has_role = any_of(is_owner, is_admin, name="has_role")
+    has_role = some(is_owner, is_admin, name="has_role")
     edit_checks = checks(is_active, has_role)
 
     assert all(edit_checks({"active": True, "owner": False, "admin": True}))

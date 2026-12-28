@@ -6,18 +6,13 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import (
-    any_of,
-    async_all,
-    async_any,
-    async_checks,
-    async_compare,
-    async_plan,
+from anyall import (
+    aio,
     check,
     checks,
-    together,
+    some,
 )
-from predicate_profiler._async_plan import Row, Stages, _options, _raises, _replay
+from anyall._aioplan import Row, Stages, _options, _raises, _replay
 
 Item = dict[str, Any]
 AsyncCheck = Callable[[Item], Coroutine[Any, Any, bool]]
@@ -43,27 +38,27 @@ def fake(name: str, milliseconds: float = 0, **details: Any) -> AsyncCheck:
 
 
 def test_one_by_one_stops_at_the_first_failure() -> None:
-    both = async_checks(fake("a"), fake("b"))
+    both = aio.checks(fake("a"), fake("b"))
     item: Item = {"a": False, "b": True}
-    assert asyncio.run(async_all(both(item))) is False
+    assert asyncio.run(aio.all(both(item))) is False
     assert item["log"] == ["a starts"]
-    assert asyncio.run(async_any(both({"a": False, "b": True}))) is True
+    assert asyncio.run(aio.any(both({"a": False, "b": True}))) is True
 
 
 def test_together_cancels_what_is_still_running() -> None:
-    both = async_checks(together(fake("slow", 1000), fake("quick", 1)))
+    both = aio.checks(aio.together(fake("slow", 1000), fake("quick", 1)))
     item: Item = {"slow": True, "quick": False}
-    assert asyncio.run(asyncio.wait_for(async_all(both(item)), 0.5)) is False
+    assert asyncio.run(asyncio.wait_for(aio.all(both(item)), 0.5)) is False
     assert item["log"] == ["slow starts", "quick starts", "slow cancelled"]
 
 
 def test_cancelling_from_outside_leaves_nothing_running() -> None:
-    both = async_checks(together(fake("a", 1000), fake("b", 1000)))
+    both = aio.checks(aio.together(fake("a", 1000), fake("b", 1000)))
     item: Item = {"a": True, "b": True}
 
     async def main() -> int:
         with pytest.raises(asyncio.TimeoutError):
-            await asyncio.wait_for(async_all(both(item)), 0.01)
+            await asyncio.wait_for(aio.all(both(item)), 0.01)
         return len(asyncio.all_tasks())
 
     assert asyncio.run(main()) == 1
@@ -71,12 +66,12 @@ def test_cancelling_from_outside_leaves_nothing_running() -> None:
 
 
 def test_explain_runs_only_what_has_no_result() -> None:
-    three = async_checks(fake("a"), together(fake("b", 5), fake("c")), lambda item: item["d"])
+    three = aio.checks(fake("a"), aio.together(fake("b", 5), fake("c")), lambda item: item["d"])
     item: Item = {"a": True, "b": None, "c": False, "d": True}
 
     async def main() -> str:
         results = three(item)
-        assert not await async_all(results)
+        assert not await aio.all(results)
         explanation = await results.explain()
         assert explanation.failed == ["b", "c"]
         return str(explanation)
@@ -86,15 +81,15 @@ def test_explain_runs_only_what_has_no_result() -> None:
 
 
 def test_errors_are_raised_unless_the_answer_is_known() -> None:
-    both = async_checks(together(fake("broken", 5), fake("quick")))
-    assert asyncio.run(async_all(both({"broken": None, "quick": False}))) is False
+    both = aio.checks(aio.together(fake("broken", 5), fake("quick")))
+    assert asyncio.run(aio.all(both({"broken": None, "quick": False}))) is False
     with pytest.raises(RuntimeError):
-        asyncio.run(async_all(both({"broken": None, "quick": True})))
+        asyncio.run(aio.all(both({"broken": None, "quick": True})))
 
     async def after_explaining() -> None:
         results = both({"broken": None, "quick": True})
         await results.explain()
-        await async_all(results)
+        await aio.all(results)
 
     with pytest.raises(RuntimeError):
         asyncio.run(after_explaining())
@@ -106,15 +101,15 @@ def test_refuses_mistakes_that_would_go_unnoticed() -> None:
     with pytest.raises(TypeError, match="a is async"):
         checks(a)
     with pytest.raises(TypeError, match="a is async"):
-        any_of(a)
+        some(a)
     with pytest.raises(ValueError, match="b must come after a"):
-        async_checks(together(a, b))
+        aio.checks(aio.together(a, b))
     with pytest.raises(ValueError, match="twice"):
-        async_checks(a, a)
-    with pytest.raises(TypeError, match="async_all"):
-        bool(async_checks(a)({"a": True}))
+        aio.checks(a, a)
+    with pytest.raises(TypeError, match=r"aio\.all"):
+        bool(aio.checks(a)({"a": True}))
     with pytest.raises(ValueError, match="none can rely"):
-        asyncio.run(async_plan(any, async_checks(a, b), []))
+        asyncio.run(aio.plan(any, aio.checks(a, b), []))
 
 
 def every_way(left: frozenset[int]) -> Iterator[Stages]:
@@ -175,24 +170,24 @@ def orders(count: int) -> list[Item]:
 
 
 def test_limits_decide_between_waiting_and_calling() -> None:
-    three = async_checks(fake("a", 2), fake("b", 2), fake("c", 2))
-    fastest = asyncio.run(async_plan(all, three, orders(100)))
+    three = aio.checks(fake("a", 2), fake("b", 2), fake("c", 2))
+    fastest = asyncio.run(aio.plan(all, three, orders(100)))
     assert len(fastest.best.stages) == 1
-    frugal = asyncio.run(async_plan(all, three, orders(100), max_calls=1.8))
-    assert frugal.chosen.calls <= 1.8
+    frugal = asyncio.run(aio.plan(all, three, orders(100), calls=1.8))
+    assert frugal.after.calls <= 1.8
     assert frugal.best.stages[0][0].__name__ == "c"
-    pairs = asyncio.run(async_plan(all, three, orders(100), max_together=2))
+    pairs = asyncio.run(aio.plan(all, three, orders(100), parallel=2))
     assert max(len(stage) for stage in pairs.best.stages) == 2
     with pytest.raises(ValueError, match="the least is"):
-        asyncio.run(async_plan(all, three, orders(100), max_calls=0.5))
-    assert "suggested: async_checks(together(a, b, c))" in str(fastest)
+        asyncio.run(aio.plan(all, three, orders(100), calls=0.5))
+    assert "suggested: aio.checks(aio.together(a, b, c))" in str(fastest)
 
 
 def test_compare_measures_both() -> None:
     a, b = fake("a", 3), fake("b", 3)
     items = [{"a": True, "b": True} for _ in range(20)]
-    current, other = async_checks(a, b), async_checks(together(a, b))
-    timed = asyncio.run(async_compare(all, current, other, items, clients=5))
+    current, other = aio.checks(a, b), aio.checks(aio.together(a, b))
+    timed = asyncio.run(aio.compare(all, current, other, items, clients=5))
     assert timed.saving > 0.2
 
 
@@ -209,10 +204,10 @@ def test_a_plan_notices_when_running_together_is_slower() -> None:
         run.__name__ = name
         return run
 
-    three = async_checks(queued("c"), queued("a"), queued("b"))
-    trusting = asyncio.run(async_plan(all, three, orders(100), timed_options=0))
+    three = aio.checks(queued("c"), queued("a"), queued("b"))
+    trusting = asyncio.run(aio.plan(all, three, orders(100), trials=0))
     assert len(trusting.best.stages) == 1
-    timed = asyncio.run(async_plan(all, three, orders(100)))
+    timed = asyncio.run(aio.plan(all, three, orders(100)))
     assert timed.best is three
     # Queries wait for each other, so it takes about 1.3 times what was predicted.
-    assert timed.options[-1].seconds > timed.options[-1].predicted_seconds * 1.1
+    assert timed.options[-1].seconds > timed.options[-1].predicted * 1.1

@@ -7,7 +7,7 @@ import random
 from time import perf_counter
 from timeit import repeat
 
-from predicate_profiler import checks, self_tuning
+from anyall import checks, tune
 
 
 def one(x):
@@ -27,8 +27,8 @@ def per_call(version, number=20_000):
 
 
 fixed = checks(one, two, three)
-usual = self_tuning(all, fixed, explore=0)
-explored = self_tuning(all, fixed, explore=1)
+usual = tune(all, fixed, explore=0)
+explored = tune(all, fixed, explore=1)
 explored._rate, explored._limit_exploring = 1.0, lambda: None  # explore every input
 print(f"fixed order      {per_call(lambda: all(fixed(7))):6.1f} µs per input")
 print(f"usual input      {per_call(lambda: all(usual(7))):6.1f} µs")
@@ -37,7 +37,7 @@ print(f"explored input   {per_call(lambda: all(explored(7)), 2_000):6.1f} µs, s
 for count in (3, 5, 7, 10, 14):
     rng = random.Random(0)
     many = checks(*[lambda x, i=i: x[i] for i in range(count)])
-    tuned = self_tuning(all, many, explore=0)
+    tuned = tune(all, many, explore=0)
     tuned._rate = 1.0
     for _ in range(200):
         all(tuned([rng.random() < 0.7 for _ in range(count)]))

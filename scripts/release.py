@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 CHANGELOG = ROOT / "CHANGELOG.md"
 UNRELEASED = "## Unreleased\n"
-VERSION = re.compile(r"\d+\.\d+\.\d+")
+VERSION = re.compile(r"\d+\.\d+\.\d+(rc\d+)?")
 
 
 class ReleaseError(Exception):
@@ -20,7 +20,11 @@ class ReleaseError(Exception):
 
 
 def notes(changelog: str, version: str) -> str:
-    """The text under a version's heading."""
+    """The text under a version's heading.
+
+    A trial version such as 0.2.0rc0 has no heading: its changes are still unreleased.
+    """
+    version = "Unreleased" if "rc" in version else version
     heading = rf"^## {re.escape(version)}(?: \([\d-]+\))?\n(.*?)(?=^## |\Z)"
     match = re.search(heading, changelog, re.MULTILINE | re.DOTALL)
     if not match or not match[1].strip():
@@ -29,12 +33,17 @@ def notes(changelog: str, version: str) -> str:
 
 
 def cut(changelog: str, version: str, date: datetime.date) -> str:
-    """Give what is under Unreleased a version and a date, and start a new Unreleased."""
+    """Give what is under Unreleased a version and a date, and start a new Unreleased.
+
+    A trial version leaves the changelog as it is.
+    """
     if not VERSION.fullmatch(version):
-        raise ReleaseError(f"{version} is not a version such as 0.1.0.")
+        raise ReleaseError(f"{version} is not a version such as 0.1.0 or 0.1.0rc0.")
     if re.search(rf"^## {re.escape(version)}\b", changelog, re.MULTILINE):
         raise ReleaseError(f"CHANGELOG.md already has {version}.")
     notes(changelog, "Unreleased")
+    if "rc" in version:
+        return changelog
     return changelog.replace(UNRELEASED, f"{UNRELEASED}\n## {version} ({date})\n", 1)
 
 

@@ -36,6 +36,8 @@ Use the headings Added, Changed, Deprecated, Removed and Fixed for the stable pa
 3. The `release` workflow checks that the tag is on `main` and matches the version, the changelog and the repository. It runs CI on every supported Python version, publishes to PyPI, and creates the GitHub release with the text from the changelog.
 4. Start the next version on `main`: `uv version 0.3.0.dev0`.
 
+To let people try a version first, release it as `0.2.0rc0`, in the same way. Its changes stay under "Unreleased" until `0.2.0` itself.
+
 To try steps 1 and 3 without publishing, run `just release 0.2.0`, then `just package` and `just notes 0.2.0`, and throw the changes away.
 
 ## How publishing is set up

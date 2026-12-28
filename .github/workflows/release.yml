@@ -79,4 +79,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file notes/notes.md
+          PRERELEASE: ${{ contains(github.ref_name, 'rc') }}
+        run: >-
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag
+          --title "$TAG" --notes-file notes/notes.md --prerelease="$PRERELEASE"

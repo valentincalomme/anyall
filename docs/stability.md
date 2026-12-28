@@ -1,6 +1,6 @@
 # Stable and experimental
 
-Some parts of this package are settled, and others are still being tried out. This page says which are which, and what you can expect of each. It applies from the first release.
+Some parts of this package are settled, and others are still being tried out. This page says which are which, and what you can expect of each. It applies from version 0.1.0, not to trial versions such as 0.1.0rc0.
 
 | Stable | Experimental |
 | --- | --- |

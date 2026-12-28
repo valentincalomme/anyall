@@ -29,7 +29,7 @@ Issues = "https://github.com/valentincalomme/anyall/issues"
 [dependency-groups]
 dev = ["hypothesis>=6.100", "mypy>=1.11", "pytest>=8.3", "ruff>=0.15"]
 docs = ["zensical>=0.1.8"]
-bench = ["asyncpg", "datatrove[processing]", "spacy"]
+bench = ["asyncpg", "datatrove[processing]", "pyarrow", "spacy"]
 
 [build-system]
 requires = ["uv_build>=0.11,<0.15"]

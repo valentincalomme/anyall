@@ -120,7 +120,20 @@ An earlier version trusted its predictions and never left the wrong choice in th
 
 ## Where the prediction is off
 
-The four filters share work: three of them split the page into words, and the first to do so caches the result for the others. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 84% and 78%. When checks share work, trust [`compare`](reference.md#compare) over the prediction.
+The four filters share work. Datatrove keeps the last few texts it split into words, so the first filter to split a page pays for it and the next ones reuse it. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 84% and 78%.
+
+A separate test measured this sharing on 1,000 of the extracted pages, with and without the words already split:
+
+| Filter | Words not yet split | Words already split |
+| --- | --- | --- |
+| Gopher quality | 5.57 ms per page | 0.30 ms per page |
+| Gopher repetition | 6.46 ms per page | 1.68 ms per page |
+| FineWeb | 3.71 ms per page | 3.44 ms per page |
+| C4 | 7.18 ms per page | 7.21 ms per page |
+
+The two Gopher filters gain the most. The C4 filter doesn't split the page into words, and the FineWeb filter only does so for pages that pass its first tests. The C4 filter also edits the text, so a filter after it can't reuse the words split before it.
+
+When checks share work, trust [`compare`](reference.md#compare) over the prediction.
 
 ## What the iterable costs
 

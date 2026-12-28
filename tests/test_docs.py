@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import predicate_profiler
+from predicate_profiler.__main__ import make_parser
 
 ROOT = Path(__file__).parent.parent
 DOCS = ROOT / "docs"
@@ -55,3 +56,12 @@ def test_every_page_is_in_the_navigation() -> None:
     config = (ROOT / "zensical.toml").read_text(encoding="utf-8")
     for path in PAGES:
         assert f'"{path.relative_to(DOCS).as_posix()}"' in config, path
+
+
+def test_every_command_option_is_documented() -> None:
+    page = (DOCS / "migrate.md").read_text(encoding="utf-8")
+    (commands,) = (a.choices for a in make_parser()._actions if isinstance(a.choices, dict))
+    for name, command in commands.items():
+        assert f"predicate_profiler {name}" in page
+        for option in command._option_string_actions:
+            assert option in {"-h", "--help"} or f"`{option}" in page, option

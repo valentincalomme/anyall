@@ -1,0 +1,144 @@
+# Move to checks
+
+You do not have to move all your conditions. Most should stay as they are. This page shows how to find the few that are worth it, and how to move them without changing what your code does.
+
+## Is it worth it?
+
+Moving pays off in two cases.
+
+**You want to save time or money.** All of these have to be true:
+
+- There are at least two checks, and one is slow or paid: it calls a database, an API, a language model or another program.
+- Another check could run before the slow one.
+- Inputs regularly fail with `all`, or pass with `any`. Otherwise every check has to run anyway.
+
+The iterable adds about 4 µs per input with three checks. To win that back, a check of 1 ms has to be skipped for 0.4% more of the inputs. A check of 10 µs has to be skipped for 40% more.
+
+**You want to see everything that failed.** Then speed does not matter, and `explain` is the reason to move.
+
+## Find candidates
+
+This command reads your code and lists places with several checks. It never runs or imports the code.
+
+```bash
+python -m predicate_profiler find src
+```
+
+Take this file as an example:
+
+```python
+--8<-- "tests/usage/shop_before.py"
+```
+
+The command prints:
+
+```text
+--8<-- "tests/usage/shop_report.txt"
+```
+
+It looks inside the functions that a check calls, also in other files that you pass. It finds:
+
+- conditions with `and` or `or`
+- several early `return`, `raise` or `continue` statements in a row
+- `all` or `any` over a list of checks
+
+| Group | Meaning | Option to show it |
+| --- | --- | --- |
+| worth measuring | a slow check runs before one that could go first | always shown |
+| unclear | the command cannot tell how slow a check is | `--unclear` |
+| to leave as they are | every check is cheap, or the slow one already has the best place | `--leave` |
+| tests with several asserts in a row | the first failure hides the others | `--tests` |
+
+Speeds are guesses, based on names such as `httpx.get` or `db.execute`. If you know that a function is slow, say so with `--slow`, as often as you need:
+
+```bash
+python -m predicate_profiler find src --slow in_stock --slow has_permission
+```
+
+The notes in the report point to what needs care when you move the checks. They are explained below.
+
+!!! note "What to expect"
+    On six published packages (datatrove, django-oscar, Label Studio, MLflow, Open WebUI and Wagtail) the command listed 143 places as worth measuring and 5,036 to leave as they are. Four of the six had nothing worth measuring. Of the 143 places, 133 were in Open WebUI, and most of those use `await`.
+
+## Move them in five steps
+
+### 1. Turn each condition into a function
+
+Give every check a name and one input. An early return says when to reject, and a check says when to accept, so turn the condition around: `if not order["paid"]: return False` becomes a check that returns `order["paid"]`.
+
+### 2. Keep the order you have
+
+```python
+--8<-- "tests/usage/test_migrating.py:after"
+```
+
+Use `any` instead of `all` if one passing check is enough. If a check only works once another has passed, say so with [`after`](guide.md#checks-that-rely-on-each-other). The report marks these with "may rely on a check before it".
+
+### 3. Test that the answers are the same
+
+Keep the old function for a while and compare the two on sample inputs:
+
+```python
+--8<-- "tests/usage/test_migrating.py:same"
+```
+
+### 4. Profile, then change the order
+
+[Profile](guide.md) the checks on inputs that look like production, and copy the suggested order. Use a [plan](plans.md) for paid checks. Do this in a separate change, so that it is easy to undo.
+
+Profiling runs every check on every sample, so first make sure that no check changes anything.
+
+### 5. Confirm the saving
+
+Use [`compare`](guide.md#confirm-the-saving) on other inputs. If the saving is too small to matter, go back to the old code.
+
+If you only wanted a better order, you can also put your original conditions in that order. Then your code does not need this package when it runs.
+
+## Common cases
+
+### A list that is built first
+
+`all([...])` runs every check before `all` sees the first result. Here moving helps even without a better order.
+
+```python
+--8<-- "tests/usage/test_migrating.py:list"
+```
+
+### Checks with several inputs
+
+A check takes one input. Put the values that belong together in one object:
+
+```python
+--8<-- "tests/usage/test_migrating.py:inputs"
+```
+
+### A different message or error for each check
+
+The report says "the exits differ". Keep the messages next to the checks:
+
+```python
+--8<-- "tests/usage/test_migrating.py:messages"
+```
+
+`first_problem` stops at the first failure, as before. `all_problems` runs every check, so it can take longer.
+
+A new order changes which message comes first. Be careful with access checks: if "not found" and "not allowed" change places, someone may learn that a page exists.
+
+### A value that later code needs
+
+Often the first check loads something, such as a row from a database, and the rest of the function uses it. Load it before the checks and pass it in as part of the input. If every other check needs that row, the order is fixed and there is nothing to gain.
+
+### Asserts in a test
+
+Collect the checks once and show all of them when the test fails, as in [Explain in tests](guide.md#explain-in-tests). Keep plain asserts for comparisons such as `assert total == 3`: pytest shows both values, and an explanation only shows that the check failed.
+
+## Leave these as they are
+
+- **Cheap conditions**, such as `x is not None and x.size > 3`.
+- **A slow check that already runs last**, unless you want the explanation.
+- **Fallback values**, such as `name = given or default`. They pick a value and are not checks.
+- **Checks that change something**, such as `save()`. Their order is part of what the code does. The report says "may change something".
+- **One check over many items**, such as `all(is_valid(item) for item in items)`. The order of the items matters there, not the order of the checks.
+
+!!! warning "Checks that use await"
+    `checks` cannot run `async` functions. Do not pass one: it is never awaited, and it counts as passed.

@@ -58,6 +58,7 @@ related checks
 
 The package never changes the order by itself. You copy the suggested line into your code, so the change shows up in review like any other.
 
+- [Move to checks](migrate.md): find the checks in your code that are worth moving, and move them safely.
 - [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
 - [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
 - [How it works](how-it-works.md): how the best order and the best plan are found.

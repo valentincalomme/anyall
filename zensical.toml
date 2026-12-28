@@ -1,7 +1,7 @@
 # Docs site: `just docs` builds it, `just serve-docs` shows it.
 [project]
 site_name = "predicate-profiler"
-site_description = "Explain your checks, and find the cheapest way to run them."
+site_description = "Hobby project: find a good order for the checks in all and any."
 docs_dir = "docs"
 watch = ["tests/usage"]
 nav = [

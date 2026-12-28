@@ -1,18 +1,28 @@
 # predicate-profiler
 
-Write faster and cheaper checks for your own use case.
+A hobby project about the order of the checks in `all` and `any`.
 
-You use `all` and `any` every day to validate, filter and guard. The best way to run those checks depends on your data: how often each one fails, how long it takes, and what it costs to call. This package measures that and tells you what to change.
+Python runs the checks in `all` and `any` one by one, and stops as soon as the answer is known. Not everyone who writes Python knows this. It means that the order can matter: a quick check that often fails is better placed before a slow one that rarely does.
 
-- **Keep `all` and `any`.** `all(order_checks(order))` gives the same answer as before.
-- **See every check that failed**, not only the first.
-- **Get a better order**, or a plan that depends on earlier results and on the input.
-- **Follow changes.** As an option, checks can keep measuring themselves and change their own order.
-- **Fan out or wait.** For async checks, find out which calls to make together.
+If you know which check that is, write it first and you are done. You don't need a package for that. This project started from the next question: could the code find a good order by itself, from statistics it collects while it runs?
 
-You stay in control: unless you turn on self-tuning, it only suggests a change to your code, and you review it like any other.
+## What it does
 
-This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md), or see the [measured results](docs/results.md).
+- **Explain:** show every check that failed, not only the first.
+- **Profile:** measure how long each check takes, how often it fails and how the checks relate, and suggest an order.
+- **Plan:** choose the next check from earlier results and properties of the input.
+- **Fan out or wait:** for async checks, find out which ones to run together.
+- **Self-tune:** keep measuring while the code runs, and change the order when another one is faster. This is a [multi-armed bandit](docs/how-it-works.md#self-tuning-as-a-multi-armed-bandit) problem.
+
+The checks stay in `all` and `any`: `all(order_checks(order))`.
+
+## What to expect
+
+This was built to see if it could be built, and to learn about measuring and improving code. It is not meant to give large speed-ups in production.
+
+The order of checks is usually far down the list of things to optimise. First ask whether you need the check at all, and whether the check itself can be faster. In the [measurements](docs/results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
+
+This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md).
 
 To find conditions in your own code where the order may matter, run `python -m predicate_profiler find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
 

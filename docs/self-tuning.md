@@ -36,7 +36,7 @@ Each change is logged to the `predicate_profiler` logger.
 
 **Exploring makes extra calls.** For paid checks, set `minimise="cost"` and give each check a [cost](plans.md). `explore` then limits the extra cost instead of the extra time.
 
-## Is it worth it?
+## Does it help?
 
 This test checks new accounts against a SQLite table and a list of blocked words. The table grows, and then gets an index. The fixed order was the best one at the start.
 
@@ -46,9 +46,9 @@ This test checks new accounts against a SQLite table and a list of blocked words
 | 20,000 accounts | 381 µs | 283 µs | 273 µs |
 | 20,000 accounts, with an index | 11.5 µs | 14.2 µs | 11.5 µs |
 
-- **Worth it** when checks take a good part of a millisecond or more, and their speed or results change over time.
-- **Not worth it** when all checks together take a few microseconds. In the first and last phase it was 15% and 23% slower than the best fixed order.
-- If nothing changes, run `profile` once and keep the order it suggests. That costs nothing afterwards.
+- **It can help** when checks take a good part of a millisecond or more, and their speed or results change over time.
+- **It makes things slower** when all checks together take a few microseconds. In the first and last phase it was 15% and 23% slower than the best fixed order.
+- If nothing changes over time, write a good order once, by hand or with `profile`. That costs nothing afterwards.
 
 ## The answer stays the same
 

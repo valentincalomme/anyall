@@ -1,4 +1,4 @@
-"""Combine checks, explain their results, and find the cheapest way to run them."""
+"""Measure and explain the checks in `all` and `any`, and find a good order for them."""
 
 from predicate_profiler._async import (
     AsyncChecks,

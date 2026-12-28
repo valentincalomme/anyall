@@ -1,8 +1,8 @@
 # predicate-profiler
 
-This package helps you write faster and cheaper code for your own use case. It measures your checks on your data, and tells you which order, plan or mix of parallel calls suits them.
+This is a hobby project about the order of the checks in `all` and `any`.
 
-Real code often has to check several things at once: is this order valid, may this reply be sent, is this page worth keeping? `all` and `any` give you one answer, and two problems. They do not say what failed, and they run the checks in the order you wrote them, even when a slow or paid check could have been skipped.
+Python runs those checks one by one, and stops as soon as the answer is known. So the order can matter: a quick check that often fails is better placed before a slow one that rarely does. If you know which check that is, write it first and you are done. This project started from the next question: could the code find a good order by itself, from statistics it collects while it runs?
 
 With this package you define your checks once, and then:
 
@@ -13,6 +13,18 @@ With this package you define your checks once, and then:
 
 !!! note "Prototype"
     The name and the API can still change.
+
+## What to expect
+
+This was built out of interest, to see if it could be built. It is not meant to give large speed-ups in production.
+
+The order of checks is usually far down the list of things to optimise. Before you look at it, ask:
+
+1. Do you need the check at all?
+2. Can the check itself be faster?
+3. Do you already know a better order? Then write it that way.
+
+In the [measurements](results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
 
 ## Define your checks once
 
@@ -66,5 +78,5 @@ The package never changes the order by itself, unless you turn on [self-tuning](
 - [Fan out or wait](async.md): async checks, one by one or together.
 - [Self-tuning](self-tuning.md): follow changes in speed while your code runs.
 - [How it works](how-it-works.md): how the best order and the best plan are found.
-- [Results](results.md): predicted and measured savings.
+- [Results](results.md): what was measured, including the cases without any gain.
 - [Reference](reference.md): all public names.

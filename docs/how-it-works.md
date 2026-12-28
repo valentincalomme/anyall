@@ -25,6 +25,18 @@ The search looks at every state the plan can be in: which checks ran, what they 
 
 If an input gets to a point that no sample reached, the remaining checks run in the written order. So a new combination of results still gets the right answer.
 
+## Self-tuning as a multi-armed bandit
+
+In a [multi-armed bandit](https://en.wikipedia.org/wiki/Multi-armed_bandit) problem you choose between options without knowing how good each one is. You only learn that by trying them. Always picking the option that looks best can keep you from finding a better one, and trying others has a price.
+
+[Self-tuning](self-tuning.md) has the same problem. Every order is an option, and the time it takes is what you pay. Three things are different from the textbook case:
+
+- **One look shows every option.** A normal run stops early and says little about the later checks. An explored input runs every check, and from those times and results the total for every order can be worked out. So there is no need to try the orders one by one.
+- **The options change.** A table grows, or a regex is replaced. That is why old observations are dropped, as in [bandit methods with a sliding window](https://arxiv.org/abs/0805.3415).
+- **Exploring has a budget.** You set how much time or cost it may add, and the share of explored inputs follows from that.
+
+The method is simple: explore at random within the budget, and otherwise use the order that looks best. There is no proof that this is the best strategy.
+
 ## Errors
 
 A check that raises an error stops `all` or `any`, as it does in production. The profiler never suggests an order that raises an error on a sample input where the current order does not.

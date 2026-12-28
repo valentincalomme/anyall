@@ -1,0 +1,26 @@
+# Git hooks, for prek or pre-commit: `prek install`. They call the same recipes as CI.
+default_install_hook_types: [pre-commit, pre-push]
+
+repos:
+  - repo: local
+    hooks:
+      - id: lint
+        name: ruff
+        entry: just lint
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+      - id: typecheck
+        name: mypy
+        entry: just typecheck
+        language: system
+        types: [python]
+        pass_filenames: false
+        stages: [pre-push]
+      - id: test
+        name: pytest
+        entry: just test
+        language: system
+        types_or: [python, markdown, toml]
+        pass_filenames: false
+        stages: [pre-push]

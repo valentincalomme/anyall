@@ -1,0 +1,344 @@
+"""Measuring checks on sample inputs and working out their best order."""
+
+from __future__ import annotations
+
+import random
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from time import perf_counter
+from typing import Any
+
+from predicate_profiler._checks import Group, dependencies_of, name_of
+
+UNDECIDED, DECIDED, RAISED, SKIPPED = range(4)
+
+MAX_EXACT_CHECKS = 14
+"""Up to this many checks every allowed order is considered; above it, a heuristic."""
+
+
+@dataclass(frozen=True)
+class CheckStats:
+    """What was observed for one check, over the inputs it ran on."""
+
+    name: str
+    runs: int
+    seconds: float
+    decided: int
+    raised: int
+
+    @property
+    def mean(self) -> float:
+        return self.seconds / self.runs if self.runs else 0.0
+
+    @property
+    def rate(self) -> float:
+        """How often the check settled the outcome by itself."""
+        return self.decided / self.runs if self.runs else 0.0
+
+    @property
+    def rank(self) -> float:
+        """Seconds spent per outcome settled. Lower should run earlier."""
+        return self.seconds / self.decided if self.decided else float("inf")
+
+
+class Recording:
+    """The result and duration of every check on every sample input.
+
+    Inputs with the same results are merged. Which inputs reach a check depends
+    on the results alone, so total durations per pattern of results are enough
+    to replay any order exactly.
+    """
+
+    def __init__(self, group: Group):
+        self.group = group
+        self.samples = 0
+        self.patterns: dict[tuple[int, ...], list[float]] = defaultdict(
+            lambda: [0.0] * len(group.checks)
+        )
+        self.counts: dict[tuple[int, ...], int] = defaultdict(int)
+        positions = {predicate: i for i, predicate in enumerate(group.checks)}
+        self.needs = [
+            {positions[d] for d in dependencies_of(predicate) if d in positions}
+            for predicate in group.checks
+        ]
+
+    def add(self, results: Sequence[int], seconds: Sequence[float]) -> None:
+        key = tuple(results)
+        self.samples += 1
+        self.counts[key] += 1
+        totals = self.patterns[key]
+        for i, duration in enumerate(seconds):
+            totals[i] += duration
+
+    def total_seconds(self, order: Sequence[int]) -> float:
+        """Time the recorded inputs would have taken with the checks in this order."""
+        total = 0.0
+        for results, seconds in self.patterns.items():
+            for i in order:
+                total += seconds[i]
+                if results[i] != UNDECIDED:
+                    break
+        return total
+
+    def mean_seconds(self, order: Sequence[int]) -> float:
+        return self.total_seconds(order) / self.samples if self.samples else 0.0
+
+    def stats(self) -> list[CheckStats]:
+        def count(i: int, *wanted: int) -> int:
+            return sum(n for results, n in self.counts.items() if results[i] in wanted)
+
+        return [
+            CheckStats(
+                name=name_of(predicate),
+                runs=count(i, UNDECIDED, DECIDED, RAISED),
+                seconds=sum(seconds[i] for seconds in self.patterns.values()),
+                decided=count(i, DECIDED),
+                raised=count(i, RAISED),
+            )
+            for i, predicate in enumerate(self.group.checks)
+        ]
+
+    def best_order(self) -> tuple[int, ...]:
+        """The fastest order that respects dependencies and raises no new errors."""
+        size = len(self.group.checks)
+        written = tuple(range(size))
+        raises_today = {results for results in self.patterns if self._raises(results, written)}
+
+        def step(done: frozenset[int], i: int) -> tuple[float, int] | None:
+            """Time spent and inputs settled by running check i once `done` have run."""
+            if not self.needs[i] <= done:
+                return None
+            spent, settled = 0.0, 0
+            for results, seconds in self.patterns.items():
+                if any(results[j] != UNDECIDED for j in done):
+                    continue
+                if results[i] == RAISED and results not in raises_today:
+                    return None
+                spent += seconds[i]
+                if results[i] != UNDECIDED:
+                    settled += self.counts[results]
+            return spent, settled
+
+        order = _exact(size, step) if size <= MAX_EXACT_CHECKS else _greedy(size, step)
+        if order is None or self.total_seconds(order) >= self.total_seconds(written):
+            return written
+        return order
+
+    @staticmethod
+    def _raises(results: Sequence[int], order: Sequence[int]) -> bool:
+        first = next((results[i] for i in order if results[i] != UNDECIDED), UNDECIDED)
+        return first == RAISED
+
+
+Step = Callable[[frozenset[int], int], "tuple[float, int] | None"]
+
+
+def _exact(size: int, step: Step) -> tuple[int, ...] | None:
+    """Cheapest way to have run each set of checks, built up one check at a time.
+
+    The time a check adds depends on which checks ran before it, not on their
+    order, so 2^n sets are enough to cover all n! orders.
+    """
+    layer: dict[frozenset[int], tuple[float, tuple[int, ...]]] = {frozenset(): (0.0, ())}
+    for _ in range(size):
+        following: dict[frozenset[int], tuple[float, tuple[int, ...]]] = {}
+        for done, (cost, order) in layer.items():
+            for i in range(size):
+                if i in done or (outcome := step(done, i)) is None:
+                    continue
+                candidate = (cost + outcome[0], (*order, i))
+                key = done | {i}
+                if key not in following or candidate < following[key]:
+                    following[key] = candidate
+        layer = following
+    return min(layer.values())[1] if layer else None
+
+
+def _greedy(size: int, step: Step) -> tuple[int, ...] | None:
+    """Keep picking the check with the least time per input settled."""
+    order: tuple[int, ...] = ()
+    while len(order) < size:
+        done = frozenset(order)
+        ranked = [
+            (spent / settled if settled else float("inf"), i)
+            for i in range(size)
+            if i not in done and (outcome := step(done, i)) is not None
+            for spent, settled in [outcome]
+        ]
+        if not ranked:
+            return None
+        order = (*order, min(ranked)[1])
+    return order
+
+
+@dataclass(frozen=True)
+class Profile:
+    """A suggested order for a group of checks, with the numbers behind it."""
+
+    recording: Recording
+    order: tuple[int, ...]
+
+    @property
+    def current_seconds(self) -> float:
+        """Mean time per input in the written order."""
+        return self.recording.mean_seconds(range(len(self.order)))
+
+    @property
+    def best_seconds(self) -> float:
+        """Mean time per input in the suggested order."""
+        return self.recording.mean_seconds(self.order)
+
+    @property
+    def saving(self) -> float:
+        """Share of the current time that the suggested order avoids, from 0 to 1."""
+        return 1 - self.best_seconds / self.current_seconds if self.current_seconds else 0.0
+
+    @property
+    def stats(self) -> list[CheckStats]:
+        """What was observed for each check, in the written order."""
+        return self.recording.stats()
+
+    @property
+    def best(self) -> Group:
+        """The same checks in the suggested order."""
+        group = self.recording.group
+        checks = tuple(group.checks[i] for i in self.order)
+        return Group(checks, decisive=group.decisive, name=group.__name__)
+
+    def __str__(self) -> str:
+        return _report(self)
+
+
+def record(group: Group, samples: Iterable[Any]) -> Recording:
+    """Run every check on every input and keep the results and durations.
+
+    The checks run in a different order for each input. When checks share work,
+    such as a value that the first one to need it computes and caches, a fixed
+    order would charge all of it to the same check every time.
+
+    A check is skipped on inputs where a check it relies on settled the outcome,
+    because no allowed order would ever run it there.
+    """
+    recording = Recording(group)
+    rng = random.Random(0)
+    for item in samples:
+        results = [SKIPPED] * len(group.checks)
+        seconds = [0.0] * len(group.checks)
+        for i in _shuffled(recording.needs, rng):
+            predicate = group.checks[i]
+            if any(results[j] != UNDECIDED for j in recording.needs[i]):
+                continue
+            start = perf_counter()
+            try:
+                result = DECIDED if bool(predicate(item)) is group.decisive else UNDECIDED
+            except Exception:
+                result = RAISED
+            seconds[i] = perf_counter() - start
+            results[i] = result
+        recording.add(results, seconds)
+    return recording
+
+
+def _shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
+    """A random order in which every check comes after the ones it needs."""
+    order: list[int] = []
+    waiting = list(range(len(needs)))
+    while waiting:
+        i = rng.choice([i for i in waiting if needs[i].issubset(order)])
+        waiting.remove(i)
+        order.append(i)
+    return order
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """Measured mean seconds per input for two groups."""
+
+    current_seconds: float
+    other_seconds: float
+
+    @property
+    def saving(self) -> float:
+        """Share of the current time that the other group avoids. Negative if slower."""
+        return 1 - self.other_seconds / self.current_seconds if self.current_seconds else 0.0
+
+    def __str__(self) -> str:
+        change = f"{abs(self.saving):.0%} {'less' if self.saving >= 0 else 'more'} time"
+        return (
+            f"current  {_duration(self.current_seconds)}\n"
+            f"other    {_duration(self.other_seconds)}  ({change})"
+        )
+
+
+def compare(current: Group, other: Group, samples: Iterable[Any]) -> Comparison:
+    """Time two groups as they run in production, stopping early.
+
+    Each input goes to only one of the two, in turn, so that neither profits
+    from work the other has already done for the same input.
+    """
+    groups = (current, other)
+    seconds, runs = [0.0, 0.0], [0, 0]
+    for position, item in enumerate(samples):
+        turn = position % 2
+        start = perf_counter()
+        groups[turn](item)
+        seconds[turn] += perf_counter() - start
+        runs[turn] += 1
+    if 0 in runs:
+        raise ValueError("comparing two groups takes at least two inputs")
+    return Comparison(seconds[0] / runs[0], seconds[1] / runs[1])
+
+
+def profile(group: Group, samples: Iterable[Any]) -> Profile:
+    """Measure the checks on sample inputs and suggest their fastest order.
+
+    Every check runs, so they must be read-only, and each one that calls a
+    database or an API will do so once per sample.
+    """
+    recording = record(group, samples)
+    return Profile(recording, recording.best_order())
+
+
+def _report(result: Profile) -> str:
+    recording, group = result.recording, result.recording.group
+    verb = "passes" if group.decisive else "fails"
+    stats = recording.stats()
+    rows = [("check", "mean", verb, f"time/{verb}")]
+    for s in sorted(stats, key=lambda s: s.rank):
+        rank = _duration(s.rank) if s.decided else "never"
+        rows.append((s.name, _duration(s.mean), f"{s.rate:.1%}", rank))
+    widths = [max(len(row[column]) for row in rows) for column in range(4)]
+    lines = [
+        f"{group.__name__}: {group.kind}, {len(stats)} checks, {recording.samples:,} samples",
+        "",
+        *(
+            "  ".join(
+                cell.ljust(w) if column == 0 else cell.rjust(w)
+                for column, (cell, w) in enumerate(zip(row, widths, strict=True))
+            )
+            for row in rows
+        ),
+        "",
+        f"current order  {_duration(result.current_seconds)}",
+    ]
+    if result.order == tuple(range(len(stats))):
+        lines.append("best order     the current one")
+    else:
+        lines.append(
+            f"best order     {_duration(result.best_seconds)}  ({result.saving:.0%} less time)"
+        )
+        lines += ["", f"suggested: {result.best!r}"]
+    lines += [
+        f"note: {s.name} raised an error on {s.raised:,} of {s.runs:,} inputs"
+        for s in stats
+        if s.raised
+    ]
+    return "\n".join(lines)
+
+
+def _duration(seconds: float) -> str:
+    for unit, scale in (("s", 1), ("ms", 1e3), ("µs", 1e6)):
+        if seconds * scale >= 1 or unit == "µs":
+            return f"{seconds * scale:,.2f} {unit}"
+    raise AssertionError

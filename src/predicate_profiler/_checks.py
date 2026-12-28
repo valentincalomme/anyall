@@ -1,0 +1,93 @@
+"""Defining checks and combining them. This is all that runs in production."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from typing import Any, TypeVar, overload
+
+Predicate = Callable[[Any], Any]
+F = TypeVar("F", bound=Predicate)
+
+_AFTER = "__check_after__"
+
+
+@overload
+def check(func: F, /) -> F: ...
+@overload
+def check(*, after: Predicate | Iterable[Predicate] = ()) -> Callable[[F], F]: ...
+def check(
+    func: F | None = None, /, *, after: Predicate | Iterable[Predicate] = ()
+) -> F | Callable[[F], F]:
+    """Mark a function as a check, optionally one that relies on other checks.
+
+    The function is returned unchanged, so calling it costs nothing extra.
+
+    `after` names the checks that must have run, without deciding the outcome,
+    before this one may run. In an `all_of` that means they passed; in an
+    `any_of` it means they did not.
+    """
+    dependencies = (after,) if callable(after) else tuple(after)
+
+    def mark(function: F) -> F:
+        setattr(function, _AFTER, dependencies)
+        return function
+
+    return mark if func is None else mark(func)
+
+
+def name_of(predicate: Predicate) -> str:
+    return getattr(predicate, "__name__", None) or repr(predicate)
+
+
+def dependencies_of(predicate: Predicate) -> set[Predicate]:
+    """Everything that has to run before this check, directly or indirectly."""
+    found: set[Predicate] = set()
+    todo = [predicate]
+    while todo:
+        current = todo.pop()
+        direct = set(getattr(current, _AFTER, ()))
+        if isinstance(current, Group):
+            # A group needs whatever its checks need from outside the group.
+            for member in current.checks:
+                direct |= dependencies_of(member) - set(current.checks)
+        todo.extend(direct - found)
+        found |= direct
+    return found
+
+
+class Group:
+    """Checks combined with all or any. Calling it runs them in written order."""
+
+    def __init__(self, checks: tuple[Predicate, ...], *, decisive: bool, name: str | None):
+        if len(set(checks)) != len(checks):
+            raise ValueError("the same check appears twice")
+        for position, predicate in enumerate(checks):
+            too_late = dependencies_of(predicate) & set(checks[position:])
+            if too_late:
+                names = ", ".join(sorted(name_of(p) for p in too_late))
+                raise ValueError(f"{name_of(predicate)} must come after {names}")
+        self.checks = checks
+        self.decisive = decisive
+        """The result that settles the outcome: False for all_of, True for any_of."""
+        self.kind = "any_of" if decisive else "all_of"
+        self.__name__ = name or self.kind
+
+    def __call__(self, item: Any) -> bool:
+        decisive = self.decisive
+        for predicate in self.checks:
+            if bool(predicate(item)) is decisive:
+                return decisive
+        return not decisive
+
+    def __repr__(self) -> str:
+        return f"{self.kind}({', '.join(name_of(p) for p in self.checks)})"
+
+
+def all_of(*checks: Predicate, name: str | None = None) -> Group:
+    """Combine checks like `all()`: stop at the first one that fails."""
+    return Group(checks, decisive=False, name=name)
+
+
+def any_of(*checks: Predicate, name: str | None = None) -> Group:
+    """Combine checks like `any()`: stop at the first one that passes."""
+    return Group(checks, decisive=True, name=name)

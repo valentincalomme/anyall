@@ -14,6 +14,7 @@ from predicate_profiler._plan import Plan, Usage, plan
 from predicate_profiler._profile import (
     CheckStats,
     Comparison,
+    Outcome,
     Profile,
     Relation,
     compare,
@@ -32,6 +33,7 @@ __all__ = [
     "Explanation",
     "Group",
     "Option",
+    "Outcome",
     "Plan",
     "Profile",
     "Relation",

@@ -14,6 +14,8 @@ If you know which check that is, write it first and you are done. You don't need
 - **Fan out or wait:** for async checks, find out which ones to run together.
 - **Self-tune:** keep measuring while the code runs, and change the order when another one is faster. This is a [multi-armed bandit](docs/how-it-works.md#self-tuning-as-a-multi-armed-bandit) problem.
 
+Every result can be printed, or passed on as [data or JSON](docs/data.md).
+
 The checks stay in `all` and `any`: `all(order_checks(order))`.
 
 ## What to expect

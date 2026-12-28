@@ -9,7 +9,7 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from time import perf_counter
-from typing import Any
+from typing import Any, Literal
 
 from predicate_profiler._async import (
     AsyncChecks,
@@ -19,7 +19,8 @@ from predicate_profiler._async import (
     call,
     stages_text,
 )
-from predicate_profiler._checks import Predicate, cost_of
+from predicate_profiler._checks import Predicate, cost_of, name_of
+from predicate_profiler._data import Data
 from predicate_profiler._profile import Comparison
 from predicate_profiler._report import duration, table
 from predicate_profiler._results import Decide, decisive_result
@@ -55,10 +56,23 @@ class Option:
             return self.predicted_seconds
         return self.measured_seconds
 
+    def as_data(self) -> dict[str, Any]:
+        return {
+            "stages": [[name_of(check) for check in stage] for stage in self.checks.stages],
+            "predicted_seconds": self.predicted_seconds,
+            "measured_seconds": self.measured_seconds,
+            "calls": self.calls,
+            "cost": self.cost,
+        }
+
 
 @dataclass(frozen=True)
-class AsyncPlan:
+class AsyncPlan(Data):
     """The fastest way to run the checks within the limits, and the alternatives."""
+
+    kind = "async_plan"
+
+    decide: Literal["all", "any"]
 
     current: Option
     chosen: Option
@@ -76,6 +90,17 @@ class AsyncPlan:
         """Share of the current time that the plan avoids."""
         before = self.current.seconds
         return 1 - self.chosen.seconds / before if before else 0.0
+
+    def _content(self) -> dict[str, Any]:
+        return {
+            "name": self.current.checks.__name__,
+            "decide": self.decide,
+            "samples": self.samples,
+            "saving": self.saving,
+            "current": self.current.as_data(),
+            "chosen": self.chosen.as_data(),
+            "options": [option.as_data() for option in self.options],
+        }
 
     def __str__(self) -> str:
         paid = any(option.cost for option in (self.current, *self.options))
@@ -203,7 +228,7 @@ async def async_plan(
     )
     if current_fits and chosen.seconds > current.seconds * (1 - min_gain):
         chosen = current
-    return AsyncPlan(current, chosen, tuple(options), len(held_out))
+    return AsyncPlan("any" if decisive else "all", current, chosen, tuple(options), len(held_out))
 
 
 def _spread(options: Sequence[Option], count: int) -> list[Option]:

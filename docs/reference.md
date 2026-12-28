@@ -27,6 +27,9 @@ What each check returned. Print it to see everything.
 | `name` | name of the check |
 | `passed` | `True`, `False`, or `None` if it did not run or raised an error |
 | `error` | the error it raised, if any |
+| `status` | `"passed"`, `"failed"`, `"error"` or `"not_run"` |
+
+`to_dict(error_messages=False)` and `to_json(indent=None, error_messages=False)` return it [as data](data.md). `Profile`, `Plan`, `AsyncPlan`, `Comparison` and `TuningInfo` have `to_dict()` and `to_json(indent=None)` too.
 
 ## `check`
 
@@ -68,6 +71,7 @@ Print it for the report.
 | `saving` | share of the current time that the suggested order avoids, from 0 to 1 |
 | `relations` | a `Relation` for each pair of checks whose results depend on each other |
 | `stats` | a `CheckStats` for each check, in the current order |
+| `outcomes` | an `Outcome` for every combination of results that was seen |
 
 ## `CheckStats`
 
@@ -81,6 +85,16 @@ Print it for the report.
 | `mean` | mean time per run |
 | `rate` | share of runs that settled the answer |
 | `rank` | time per settled answer, lower is better |
+
+## `Outcome`
+
+Sample inputs on which every check did the same. The lists follow the current order of the checks.
+
+| Attribute | Meaning |
+| --- | --- |
+| `results` | what each check did: `"passed"`, `"failed"`, `"error"` or `"not_run"` |
+| `inputs` | number of inputs |
+| `seconds` | total time of each check on these inputs |
 
 ## `Relation`
 
@@ -180,6 +194,7 @@ Print it for the report.
 | --- | --- |
 | `best` | the same checks as `AsyncChecks`, run in the suggested way |
 | `saving` | share of the current time that it avoids |
+| `decide` | `"all"` or `"any"` |
 | `current` | the `Option` for the way you wrote them |
 | `chosen` | the `Option` for `best` |
 | `options` | every `Option` that was considered worthwhile, from the fewest calls to the fastest prediction |
@@ -224,6 +239,7 @@ Print it for a summary.
 | `explore_rate` | share of inputs that is explored now |
 | `extra` | what exploring adds, as a share of the usual time or cost |
 | `profile` | the statistics kept now, as a `Profile` whose `best` is the order in use |
+| `written_cost`, `cost` | mean cost per input in the written order, and in the order in use |
 
 ## `compare`
 

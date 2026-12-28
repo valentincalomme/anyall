@@ -65,6 +65,19 @@ This was tested with two simulated checks and two equally common kinds of input.
 | Results, and the best order changes | yes | 1.92 ms | 1.66 ms | 14% |
 | Both, and the best order changes | yes | 2.28 ms | 1.92 ms | 16% |
 
+## Fan out or wait
+
+Four queries check made-up orders in a PostgreSQL 16 database with 3.5 million rows, on the same machine as the client. For the remote case, 5 ms was added to every query. Plans were made from 1,000 orders. Each version was then timed on 2,000 other orders.
+
+| Queries | Orders at a time | Written order | All together | What the plan chose | Saving |
+| --- | --- | --- | --- | --- | --- |
+| 5 ms away | 1 | 21.1 ms | 8.5 ms | 8.4 ms, all together | 60% |
+| 5 ms away | 16 | 26.3 ms | 19.5 ms | 18.6 ms, two one by one, then two together | 29% |
+| Same machine | 1 | 2.4 ms | 2.8 ms | 2.3 ms, the written order | none |
+| Same machine | 16 | 10.0 ms | 16.9 ms | 9.2 ms, one by one in another order | 8% |
+
+Going by checks that were timed one at a time, running everything together should have been the fastest in all four rows. On the same machine it was 16% and 60% slower than the written order. There is almost nothing to wait for there, and every extra or cancelled query is work for the same processor. That is why `async_plan` runs its best options for real before it suggests one.
+
 ## Where the prediction is off
 
 The four filters share work: three of them split the page into words, and the first to do so caches the result for the others. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 84% and 78%. When checks share work, trust [`compare`](reference.md#compare) over the prediction.
@@ -75,4 +88,4 @@ With three checks that do almost nothing, `all(small_checks(x))` takes about 4 Â
 
 ## Run it yourself
 
-The scripts are in `benchmarks`. Those that start with `web_text` need a file from the C4 dataset.
+The scripts are in `benchmarks`. Those that start with `web_text` need a file from the C4 dataset, and `postgres.py` needs a database.

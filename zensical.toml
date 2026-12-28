@@ -8,6 +8,7 @@ nav = [
   { "Home" = "index.md" },
   { "Profile your checks" = "guide.md" },
   { "Plan paid and slow checks" = "plans.md" },
+  { "Fan out or wait" = "async.md" },
   { "How it works" = "how-it-works.md" },
   { "Results" = "results.md" },
   { "Reference" = "reference.md" },

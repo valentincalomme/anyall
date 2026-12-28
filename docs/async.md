@@ -1,0 +1,55 @@
+# Fan out or wait
+
+When checks wait for a database or an API, there is a choice that ordinary checks do not have. Run them one by one, and you never make a call you did not need. Run them together, and you wait less, but some calls turn out to be wasted. Often the best answer is in between.
+
+## Define async checks
+
+`async_checks` works like `checks`. The checks run one by one, except for those inside `together(...)`. Python's `all` and `any` cannot wait for async results, so use `async_all` and `async_any`.
+
+```python
+--8<-- "tests/usage/test_waiting.py:define"
+```
+
+As soon as one check settles the answer, the others in the same group are cancelled. A check with `after` never starts before the check it relies on has passed. Ordinary functions are allowed too, but they block everything else while they run.
+
+Explaining works as before, and only runs what has no result yet:
+
+```python
+--8<-- "tests/usage/test_waiting.py:explain"
+```
+
+## Let a plan choose
+
+```python
+--8<-- "tests/usage/test_waiting.py:plan"
+```
+
+The plan looks for the fastest way to run the checks within your limits:
+
+- `max_calls` limits the mean number of calls per input
+- `max_cost` does the same for the `cost` of each check
+- `max_together` limits how many checks run at once
+- `clients` is how many inputs you normally handle at the same time
+
+It first measures each check on its own and predicts how every combination would do. It then runs the most promising ones for real, because a busy service slows down in ways that no prediction sees. The report shows both times, and you copy the suggested line.
+
+## What to expect
+
+This is the outcome for four queries on a PostgreSQL database, with the time per order. All figures are in the [results](results.md#fan-out-or-wait).
+
+| Situation | What the plan chose | Time |
+| --- | --- | --- |
+| 5 ms away, one order at a time | everything together | 21.1 to 8.4 ms |
+| 5 ms away, 16 orders at a time | two one by one, then two together | 26.3 to 18.6 ms |
+| Same machine, 16 orders at a time | one by one, in a better order | 10.0 to 9.2 ms |
+| Same machine, one order at a time | no change | 2.4 ms |
+
+- **Together** pays off when most of the time is spent waiting, and the service has room to spare.
+- **One by one** pays off when the service itself is the bottleneck. Extra calls then slow down everyone, including yourself.
+
+## Limits
+
+- Give each check inside `together` its own database connection or session, for example from a pool. Many libraries allow only one query at a time on each.
+- `async_plan` handles up to seven checks.
+- It needs many calls: each check once per sample, and then up to five options and the current way on half of the samples. For paid checks, use a small sample, or set `timed_options=0` to trust the prediction.
+- It runs on `asyncio`. Splitting on properties of the input is not available for async checks yet.

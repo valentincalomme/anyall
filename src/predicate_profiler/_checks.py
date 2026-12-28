@@ -78,7 +78,7 @@ class Group:
         for predicate in checks:
             if inspect.iscoroutinefunction(predicate):
                 # Its result would be a coroutine, which always counts as a pass.
-                raise TypeError(f"{name_of(predicate)} is async, which is not supported")
+                raise TypeError(f"{name_of(predicate)} is async; use async_checks")
         for position, predicate in enumerate(checks):
             too_late = dependencies_of(predicate) & set(checks[position:])
             if too_late:

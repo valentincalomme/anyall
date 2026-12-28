@@ -1,3 +1,4 @@
+import asyncio
 import sqlite3
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -94,6 +95,33 @@ def test_several_inputs() -> None:
     assert can_edit("ada", {"locked": False}, db)
     assert not can_edit("bob", {"locked": False}, db)
     db.close()
+
+
+def test_checks_that_use_await() -> None:
+    from predicate_profiler import async_all, async_checks
+
+    async def has_account(user: str) -> bool:
+        return user != "guest"
+
+    async def has_paid(user: str) -> bool:
+        return user == "ada"
+
+    # --8<-- [start:async]
+    async def can_download_before(user: str) -> bool:
+        return await has_account(user) and await has_paid(user)
+
+    download_checks = async_checks(has_account, has_paid)
+
+    async def can_download(user: str) -> bool:
+        return await async_all(download_checks(user))
+
+    # --8<-- [end:async]
+
+    async def compare() -> None:
+        for user in ("ada", "bob", "guest"):
+            assert await can_download(user) == await can_download_before(user)
+
+    asyncio.run(compare())
 
 
 def test_keep_a_message_per_check() -> None:

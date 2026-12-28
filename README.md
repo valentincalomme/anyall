@@ -1,8 +1,16 @@
 # predicate-profiler
 
-Explain your checks, and find the cheapest way to run them.
+Write faster and cheaper checks for your own use case.
 
-`all` and `any` stop early, but run checks in the order you wrote them. They also do not say which checks failed. This package shows every check that failed, measures how checks relate, and plans which one to run next so that slow or paid checks run less often. You keep using `all` and `any`: `all(order_checks(order))`.
+You use `all` and `any` every day to validate, filter and guard. The best way to run those checks depends on your data: how often each one fails, how long it takes, and what it costs to call. This package measures that and tells you what to change.
+
+- **Keep `all` and `any`.** `all(order_checks(order))` gives the same answer as before.
+- **See every check that failed**, not only the first.
+- **Get a better order**, or a plan that depends on earlier results and on the input.
+- **Follow changes.** As an option, checks can keep measuring themselves and change their own order.
+- **Fan out or wait.** For async checks, find out which calls to make together.
+
+You stay in control: unless you turn on self-tuning, it only suggests a change to your code, and you review it like any other.
 
 This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md), or see the [measured results](docs/results.md).
 

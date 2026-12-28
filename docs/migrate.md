@@ -12,6 +12,8 @@ Moving pays off in two cases.
 - Another check could run before the slow one.
 - Inputs regularly fail with `all`, or pass with `any`. Otherwise every check has to run anyway.
 
+Checks that use `await` have a second way to save time: several can [wait at the same time](async.md). That also helps when every check passes.
+
 The iterable adds about 4 µs per input with three checks. To win that back, a check of 1 ms has to be skipped for 0.4% more of the inputs. A check of 10 µs has to be skipped for 40% more.
 
 **You want to see everything that failed.** Then speed does not matter, and `explain` is the reason to move.
@@ -84,7 +86,7 @@ Keep the old function for a while and compare the two on sample inputs:
 
 ### 4. Profile, then change the order
 
-[Profile](guide.md) the checks on inputs that look like production, and copy the suggested order. Use a [plan](plans.md) for paid checks. Do this in a separate change, so that it is easy to undo.
+[Profile](guide.md) the checks on inputs that look like production, and copy the suggested order. Use a [plan](plans.md) for paid checks. Do this in a separate change, so that it is easy to undo. If the speed of your checks changes over time, consider [self-tuning](self-tuning.md).
 
 Profiling runs every check on every sample, so first make sure that no check changes anything.
 
@@ -111,6 +113,16 @@ A check takes one input. Put the values that belong together in one object:
 ```python
 --8<-- "tests/usage/test_migrating.py:inputs"
 ```
+
+### Checks that use await
+
+Use `async_checks` and `async_all` instead of `checks` and `all`. The checks still run one by one, in the order you wrote:
+
+```python
+--8<-- "tests/usage/test_migrating.py:async"
+```
+
+After that, [a plan](async.md#let-a-plan-choose) can suggest which checks to run together. Before you use `together`, make sure that the checks do not share one database connection or session, because many database libraries allow only one query at a time on each.
 
 ### A different message or error for each check
 
@@ -139,6 +151,3 @@ Collect the checks once and show all of them when the test fails, as in [Explain
 - **Fallback values**, such as `name = given or default`. They pick a value and are not checks.
 - **Checks that change something**, such as `save()`. Their order is part of what the code does. The report says "may change something".
 - **One check over many items**, such as `all(is_valid(item) for item in items)`. The order of the items matters there, not the order of the checks.
-
-!!! warning "Checks that use await"
-    `checks` cannot run `async` functions, and raises an error if you pass one. Leave these conditions as they are for now.

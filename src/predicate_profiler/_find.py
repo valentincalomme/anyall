@@ -329,7 +329,7 @@ class Finder:
         if changes:
             yield f"may change something: {', '.join(sorted(changes))}"
         if any(isinstance(n, ast.Await) for n in everything):
-            yield "uses await, which `checks` cannot run"
+            yield "uses await, so it needs `async_checks`"
         called = {
             n.func.id
             for n in everything

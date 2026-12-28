@@ -187,7 +187,7 @@ def test_await_is_slow_and_noted(tmp_path: Path) -> None:
     code = "async def f(x):\n    if await allowed(x) and x.active:\n        pass"
     finding = scan_one(tmp_path, code)
     assert finding.verdict is Verdict.MEASURE
-    assert "uses await, which `checks` cannot run" in finding.notes
+    assert "uses await, so it needs `async_checks`" in finding.notes
 
 
 def test_asserts_in_a_row(tmp_path: Path) -> None:

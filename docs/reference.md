@@ -125,6 +125,106 @@ Use it like `Checks`. Print it for the report.
 
 Means per input: `seconds`, `cost`, and `runs` with the number of runs of each check.
 
+## `async_checks`
+
+`async_checks(*parts, name=None)`
+
+Like `checks`, for checks of which some are async. Returns `AsyncChecks`.
+
+## `together`
+
+`together(*checks)`
+
+Runs these checks at the same time, inside `async_checks`.
+
+## `AsyncChecks`
+
+Call it with an input to get `AsyncResults`. `stages` holds the checks as groups that run after each other, and `checks` holds them all in order.
+
+## `AsyncResults`
+
+The results for one input. Pass it to `async_all` or `async_any`. `await results.explain()` runs the checks that have no result yet and returns an `Explanation`.
+
+## `async_all`
+
+`await async_all(results)`
+
+Like `all`. Stops at the first check that fails and cancels those still running.
+
+## `async_any`
+
+`await async_any(results)`
+
+Like `any`. Stops at the first check that passes and cancels those still running.
+
+## `async_plan`
+
+`await async_plan(decide, checks, samples, max_calls=None, max_cost=None, max_together=None, clients=1, timed_options=5, min_gain=0.05)`
+
+Finds the fastest way to run the checks within the limits, and returns an `AsyncPlan`. `decide` is `all` or `any`.
+
+| Argument | Meaning |
+| --- | --- |
+| `max_calls` | most calls per input, on average |
+| `max_cost` | highest cost per input, on average |
+| `max_together` | most checks at the same time |
+| `clients` | how many inputs to handle at once while timing |
+| `timed_options` | how many options to run for real, or 0 to trust the prediction |
+| `min_gain` | how much faster a new way has to be, from 0 to 1 |
+
+## `AsyncPlan`
+
+Print it for the report.
+
+| Attribute | Meaning |
+| --- | --- |
+| `best` | the same checks as `AsyncChecks`, run in the suggested way |
+| `saving` | share of the current time that it avoids |
+| `current` | the `Option` for the way you wrote them |
+| `chosen` | the `Option` for `best` |
+| `options` | every `Option` that was considered worthwhile, from the fewest calls to the fastest prediction |
+| `samples` | number of inputs that the figures are based on |
+
+## `Option`
+
+One way to run the checks, with means per input: `calls`, `cost`, `predicted_seconds`, and `measured_seconds` if it was run for real. `seconds` is the measured time, or else the predicted one. `checks` holds the `AsyncChecks`.
+
+## `async_compare`
+
+`await async_compare(decide, current, other, samples, clients=1)`
+
+Times two `AsyncChecks`, with `clients` inputs at a time, and returns a `Comparison`.
+
+## `self_tuning`
+
+`self_tuning(decide, checks, explore=0.02, window=200, expire_after=None, min_gain=0.05, minimise="time")`
+
+Returns `TunedChecks`, which measure themselves in use and change their own order. `decide` is `all` or `any`.
+
+| Argument | Meaning |
+| --- | --- |
+| `explore` | what exploring may add, as a share of the usual time or cost. 0 turns it off |
+| `window` | how many explored inputs to remember, at least 50 |
+| `expire_after` | forget explored inputs after this many seconds |
+| `min_gain` | how much faster or cheaper a new order has to be, from 0 to 1 |
+| `minimise` | `"time"` or `"cost"` |
+
+## `TunedChecks`
+
+Call it with an input and pass the results to `all` or `any`, as with `Checks`. `info()` returns a `TuningInfo`, and `reset()` forgets everything and goes back to the written order.
+
+## `TuningInfo`
+
+Print it for a summary.
+
+| Attribute | Meaning |
+| --- | --- |
+| `inputs`, `explored` | inputs seen, and how many of them were explored |
+| `changes` | how often the order changed |
+| `explore_rate` | share of inputs that is explored now |
+| `extra` | what exploring adds, as a share of the usual time or cost |
+| `profile` | the statistics kept now, as a `Profile` whose `best` is the order in use |
+
 ## `compare`
 
 `compare(decide, current, other, samples)`

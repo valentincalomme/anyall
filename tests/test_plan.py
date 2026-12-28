@@ -1,6 +1,6 @@
 import random
+import time
 from collections.abc import Callable, Iterable
-from time import sleep
 from typing import Any
 
 import pytest
@@ -113,13 +113,24 @@ def test_ignores_a_property_that_says_nothing() -> None:
     assert "noise" not in made.source
 
 
-def test_leaves_out_a_property_that_costs_more_than_it_saves() -> None:
-    def slow_kind(item: Item) -> str:
-        sleep(0.002)
+@pytest.mark.parametrize(("seconds", "pays_off"), [(0.1, True), (2, False)])
+def test_measures_a_property_only_if_that_saves_time(seconds: float, pays_off: bool) -> None:
+    def kind(item: Item) -> str:
+        time.sleep(seconds)
         return str(item["kind"])
 
-    group, items = by_kind()
-    assert "kind =" not in plan(all, group, items[:100], split={"kind": slow_kind}).source
+    def x(item: Item) -> bool:
+        time.sleep(1)
+        return bool(item["x"])
+
+    def y(item: Item) -> bool:
+        time.sleep(1)
+        return bool(item["y"])
+
+    _, items = by_kind()
+    made = plan(all, checks(x, y), items, split={"kind": kind})
+    assert ("kind(x)" in made.source) is pays_off
+    assert made.after.seconds == pytest.approx(1.1 if pays_off else made.before.seconds)
 
 
 def test_rejects_what_it_cannot_plan() -> None:
@@ -143,7 +154,7 @@ def test_report_shows_runs_cost_and_code() -> None:
 
 def test_without_properties_it_finds_the_same_order_as_a_profile() -> None:
     def slow(x: int) -> bool:
-        sleep(0.001)
+        time.sleep(0.001)
         return x % 10 != 0
 
     def quick(x: int) -> bool:

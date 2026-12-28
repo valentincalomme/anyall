@@ -76,6 +76,7 @@ The package never changes the order by itself, unless you turn on [self-tuning](
 - [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
 - [Fan out or wait](async.md): async checks, one by one or together.
 - [Self-tuning](self-tuning.md): follow changes in speed while your code runs.
+- [Use results as data](data.md): dicts and JSON for analysis and other systems.
 - [How it works](how-it-works.md): how the best order and the best plan are found.
 - [Results](results.md): what was measured, including the cases without any gain.
 - [Reference](reference.md): all public names.

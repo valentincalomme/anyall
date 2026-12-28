@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any, NoReturn
 
 from predicate_profiler._checks import Group, Predicate, name_of
+from predicate_profiler._data import Data, Status, as_json
 from predicate_profiler._formula import Formula, Node
 from predicate_profiler._tree import Ask, Split, Tree
 
@@ -24,8 +25,10 @@ def decisive_result(decide: Decide) -> bool:
 
 
 @dataclass(frozen=True, repr=False)
-class Explanation:
+class Explanation(Data):
     """What each check returned for one input. Print it to see them all."""
+
+    kind = "explanation"
 
     name: str
     passed: bool | None
@@ -40,14 +43,49 @@ class Explanation:
             return [name for part in self.parts for name in part.failed]
         return [self.name] if self.passed is False or self.error else []
 
+    @property
+    def status(self) -> Status:
+        """What became of the check."""
+        if self.error is not None:
+            return "error"
+        if self.passed is None:
+            return "not_run"
+        return "passed" if self.passed else "failed"
+
+    def to_dict(self, *, error_messages: bool = False) -> dict[str, Any]:
+        """All of it as plain data that `json.dumps` accepts.
+
+        An error is given by its type. Its message can quote the input, so it is
+        only included if you ask for it.
+        """
+        content = super().to_dict()
+        content["checks"] = [part._as_check(error_messages) for part in self.parts]
+        return content
+
+    def to_json(self, *, indent: int | None = None, error_messages: bool = False) -> str:
+        """All of it as JSON."""
+        return as_json(self.to_dict(error_messages=error_messages), indent=indent)
+
+    def _content(self) -> dict[str, Any]:
+        return {"name": self.name, "failed": self.failed}
+
+    def _as_check(self, error_messages: bool) -> dict[str, Any]:
+        content: dict[str, Any] = {
+            "name": self.name,
+            "status": self.status,
+            "error": type(self.error).__name__ if self.error is not None else None,
+        }
+        if error_messages:
+            content["error_message"] = str(self.error) if self.error is not None else None
+        content["checks"] = [part._as_check(error_messages) for part in self.parts]
+        return content
+
     def __bool__(self) -> NoReturn:
         raise TypeError("an explanation is not true or false; use all() or any() on the results")
 
     def _lines(self, depth: int) -> Iterator[str]:
-        status = {True: "passed", False: "failed", None: "not run"}[self.passed]
-        note = ""
-        if self.error is not None:
-            status, note = "error", f": {self.error!r}"
+        status = self.status.replace("_", " ")
+        note = f": {self.error!r}" if self.error is not None else ""
         yield f"{status:<7}  {'  ' * depth}{self.name}{note}"
         for part in self.parts:
             yield from part._lines(depth + 1)

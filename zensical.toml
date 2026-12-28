@@ -1,0 +1,39 @@
+# Docs site: `just docs` builds it, `just serve-docs` shows it.
+[project]
+site_name = "predicate-profiler"
+site_description = "Find the fastest order for the checks in an any/all."
+docs_dir = "docs"
+watch = ["tests/usage"]
+nav = [
+  { "Home" = "index.md" },
+  { "Profile your checks" = "guide.md" },
+  { "How it works" = "how-it-works.md" },
+  { "Results" = "results.md" },
+  { "Reference" = "reference.md" },
+]
+
+[project.theme]
+features = ["content.code.copy", "navigation.sections"]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.superfences = {}
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+pymdownx.snippets.dedent_subsections = true

@@ -1,0 +1,41 @@
+[project]
+name = "predicate-profiler"
+version = "0.1.0.dev0"
+description = "Find the fastest order for the checks in an any/all."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Valentin Calomme" }]
+requires-python = ">=3.11"
+dependencies = []
+classifiers = ["Typing :: Typed"]
+
+[dependency-groups]
+dev = ["hypothesis>=6.100", "mypy>=1.11", "pytest>=8.3", "ruff>=0.15"]
+docs = ["zensical>=0.1.8"]
+bench = ["datatrove[processing]", "spacy"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv]
+default-groups = ["dev", "docs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+warn_unreachable = true
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.md"]  # the formatter breaks the include lines in the docs
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]

@@ -27,7 +27,7 @@ Changelog = "https://github.com/valentincalomme/anyall/blob/main/CHANGELOG.md"
 Issues = "https://github.com/valentincalomme/anyall/issues"
 
 [dependency-groups]
-dev = ["hypothesis>=6.100", "mypy>=1.11", "pytest>=8.3", "ruff>=0.15"]
+dev = ["hypothesis>=6.100", "mypy>=1.11", "pytest>=8.3", "pytest-cov>=7.1", "ruff>=0.15"]
 docs = ["zensical>=0.1.8"]
 bench = ["asyncpg", "datatrove[processing]", "pyarrow", "spacy"]
 
@@ -44,6 +44,15 @@ pythonpath = ["scripts"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
 filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["anyall"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95  # the coverage badge in the README shows this number
+show_missing = true
+skip_covered = true
 
 [tool.mypy]
 strict = true

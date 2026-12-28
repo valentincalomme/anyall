@@ -19,7 +19,7 @@ env:
 
 jobs:
   checks:
-    name: lint, types, docs, workflows, package
+    name: lint, types, coverage, docs, workflows, package
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
-      - run: just lint typecheck docs workflows package
+      - run: just lint typecheck coverage docs workflows package
 
   test:
     name: tests, Python ${{ matrix.python }}

@@ -6,7 +6,7 @@ default: check
 check: lint typecheck test
 
 # Everything that CI runs.
-ci: check docs workflows package
+ci: lint typecheck coverage docs workflows package
 
 lint:
     uv run ruff check .
@@ -22,6 +22,10 @@ typecheck:
 
 test *args:
     uv run pytest {{ args }}
+
+# The tests again, but fail if they run too little of the code. pyproject.toml has the limit.
+coverage:
+    uv run pytest --cov
 
 # Test against the oldest dependency versions that pyproject.toml allows.
 test-oldest:

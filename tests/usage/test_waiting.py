@@ -3,7 +3,7 @@ import asyncio
 
 def test_fan_out_or_wait() -> None:
     # --8<-- [start:define]
-    from predicate_profiler import async_all, async_checks, check, together
+    from anyall import async_all, async_checks, check, together
 
     async def customer_exists(order: dict[str, int]) -> bool:
         await asyncio.sleep(0.002)  # queries a database
@@ -41,7 +41,7 @@ def test_fan_out_or_wait() -> None:
 
     async def suggest() -> None:
         # --8<-- [start:plan]
-        from predicate_profiler import async_plan
+        from anyall import async_plan
 
         made = await async_plan(all, order_checks, sample_orders, max_calls=2.5, clients=4)
         print(made)

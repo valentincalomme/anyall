@@ -8,8 +8,8 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
-from predicate_profiler._checks import Predicate, dependencies_of, name_of
-from predicate_profiler._results import Explanation, describe_part
+from anyall._checks import Predicate, dependencies_of, name_of
+from anyall._results import Explanation, describe_part
 
 
 @dataclass(frozen=True)

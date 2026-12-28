@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from predicate_profiler.__main__ import main
-from predicate_profiler._find import Finding, Verdict, find
+from anyall.__main__ import main
+from anyall._find import Finding, Verdict, find
 
 
 def scan(folder: Path, code: str, *slow: str) -> list[Finding]:

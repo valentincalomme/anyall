@@ -13,8 +13,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, ClassVar
 
-from predicate_profiler._data import Data
-from predicate_profiler._speed import Function, Guess, Index, Module, Speed, read_module, walk_here
+from anyall._data import Data
+from anyall._speed import Function, Guess, Index, Module, Speed, read_module, walk_here
 
 BOOLEAN_NAME = re.compile(r"_*(is|has|have|can|should|must|allows?|matches|valid)(_|$)")
 CHANGES_SOMETHING = re.compile(

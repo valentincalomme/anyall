@@ -42,4 +42,4 @@ workflows:
 package:
     rm -rf dist
     uv build
-    uv run --isolated --no-project --with dist/*.whl python -c "import predicate_profiler"
+    uv run --isolated --no-project --with dist/*.whl python -c "import anyall"

@@ -18,7 +18,7 @@ import sys
 
 import asyncpg
 
-from predicate_profiler import async_checks, async_compare, async_plan
+from anyall import async_checks, async_compare, async_plan
 
 SETUP = """
 drop schema if exists predicate_bench cascade;

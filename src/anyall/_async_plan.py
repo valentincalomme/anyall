@@ -11,7 +11,7 @@ from itertools import combinations
 from time import perf_counter
 from typing import Any, Literal
 
-from predicate_profiler._async import (
+from anyall._async import (
     AsyncChecks,
     AsyncResults,
     async_all,
@@ -19,11 +19,11 @@ from predicate_profiler._async import (
     call,
     stages_text,
 )
-from predicate_profiler._checks import Predicate, cost_of, name_of
-from predicate_profiler._data import Data
-from predicate_profiler._profile import Comparison
-from predicate_profiler._report import duration, table
-from predicate_profiler._results import Decide, decisive_result
+from anyall._checks import Predicate, cost_of, name_of
+from anyall._data import Data
+from anyall._profile import Comparison
+from anyall._report import duration, table
+from anyall._results import Decide, decisive_result
 
 MAX_CHECKS = 7
 Stages = tuple[tuple[int, ...], ...]

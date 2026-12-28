@@ -3,8 +3,8 @@
 import re
 from pathlib import Path
 
-import predicate_profiler
-from predicate_profiler.__main__ import make_parser
+import anyall
+from anyall.__main__ import make_parser
 
 ROOT = Path(__file__).parent.parent
 DOCS = ROOT / "docs"
@@ -43,7 +43,7 @@ def test_pages_hold_no_python_of_their_own() -> None:
 
 def test_everything_public_is_documented() -> None:
     headings = re.findall(r"^## `(\w+)", (DOCS / "reference.md").read_text("utf-8"), re.MULTILINE)
-    assert set(headings) == set(predicate_profiler.__all__)
+    assert set(headings) == set(anyall.__all__)
 
 
 def test_links_between_pages_work() -> None:
@@ -62,6 +62,6 @@ def test_every_command_option_is_documented() -> None:
     page = (DOCS / "migrate.md").read_text(encoding="utf-8")
     (commands,) = (a.choices for a in make_parser()._actions if isinstance(a.choices, dict))
     for name, command in commands.items():
-        assert f"predicate_profiler {name}" in page
+        assert f"anyall {name}" in page
         for option in command._option_string_actions:
             assert option in {"-h", "--help"} or f"`{option}" in page, option

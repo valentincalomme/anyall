@@ -7,7 +7,7 @@ import random
 from time import perf_counter
 from timeit import repeat
 
-from predicate_profiler import checks, self_tuning
+from anyall import checks, self_tuning
 
 
 def one(x):

@@ -11,7 +11,7 @@ import random
 from concurrent.futures import ProcessPoolExecutor
 from time import perf_counter, sleep
 
-from predicate_profiler import checks, plan
+from anyall import checks, plan
 
 SAMPLES, FRESH = 1000, 2000
 

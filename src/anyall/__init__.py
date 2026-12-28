@@ -1,6 +1,6 @@
 """Measure and explain the checks in `all` and `any`, and find a good order for them."""
 
-from predicate_profiler._async import (
+from anyall._async import (
     AsyncChecks,
     AsyncResults,
     async_all,
@@ -8,10 +8,10 @@ from predicate_profiler._async import (
     async_checks,
     together,
 )
-from predicate_profiler._async_plan import AsyncPlan, Option, async_compare, async_plan
-from predicate_profiler._checks import Group, all_of, any_of, check
-from predicate_profiler._plan import Plan, Usage, plan
-from predicate_profiler._profile import (
+from anyall._async_plan import AsyncPlan, Option, async_compare, async_plan
+from anyall._checks import Group, all_of, any_of, check
+from anyall._plan import Plan, Usage, plan
+from anyall._profile import (
     CheckStats,
     Comparison,
     Outcome,
@@ -20,8 +20,8 @@ from predicate_profiler._profile import (
     compare,
     profile,
 )
-from predicate_profiler._results import Checks, Explanation, Results, checks
-from predicate_profiler._tuning import TunedChecks, TuningInfo, self_tuning
+from anyall._results import Checks, Explanation, Results, checks
+from anyall._tuning import TunedChecks, TuningInfo, self_tuning
 
 __all__ = [
     "AsyncChecks",

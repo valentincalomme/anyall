@@ -1,6 +1,6 @@
 import pytest
 
-from predicate_profiler import all_of, any_of, check
+from anyall import all_of, any_of, check
 
 
 def positive(x: int) -> bool:

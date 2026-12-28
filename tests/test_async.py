@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import (
+from anyall import (
     any_of,
     async_all,
     async_any,
@@ -17,7 +17,7 @@ from predicate_profiler import (
     checks,
     together,
 )
-from predicate_profiler._async_plan import Row, Stages, _options, _raises, _replay
+from anyall._async_plan import Row, Stages, _options, _raises, _replay
 
 Item = dict[str, Any]
 AsyncCheck = Callable[[Item], Coroutine[Any, Any, bool]]

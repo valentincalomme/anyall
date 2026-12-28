@@ -2,7 +2,7 @@ import json
 
 
 def test_results_as_data() -> None:
-    from predicate_profiler import checks, profile
+    from anyall import checks, profile
 
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0

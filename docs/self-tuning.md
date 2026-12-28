@@ -20,7 +20,7 @@ After every 20 explored inputs, it looks for a better order and switches if that
 --8<-- "tests/usage/test_self_tuning.py:control"
 ```
 
-Each change is logged to the `predicate_profiler` logger.
+Each change is logged to the `anyall` logger.
 
 ## What it costs
 

@@ -6,7 +6,7 @@ def test_plan_paid_checks() -> None:
     messages: list[dict[str, Any]] = model
 
     # --8<-- [start:plan]
-    from predicate_profiler import check, checks, plan
+    from anyall import check, checks, plan
 
     @check(cost=0.010)  # a large language model, in dollars per call
     def on_topic(message: dict[str, Any]) -> bool:

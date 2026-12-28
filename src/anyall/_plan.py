@@ -9,12 +9,12 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Literal
 
-from predicate_profiler._checks import Group, cost_of, name_of
-from predicate_profiler._data import Data, plain
-from predicate_profiler._formula import Formula, Known, learn, names
-from predicate_profiler._report import duration, table
-from predicate_profiler._results import Checks, Decide, Results, describe_part
-from predicate_profiler._tree import Ask, Split, Test, Tree, Unseen
+from anyall._checks import Group, cost_of, name_of
+from anyall._data import Data, plain
+from anyall._formula import Formula, Known, learn, names
+from anyall._report import duration, table
+from anyall._results import Checks, Decide, Results, describe_part
+from anyall._tree import Ask, Split, Test, Tree, Unseen
 
 Price = tuple[float, float]
 """What is minimised, then what breaks ties: time and cost, or cost and time."""

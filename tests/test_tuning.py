@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import any_of, check, checks, self_tuning
+from anyall import any_of, check, checks, self_tuning
 
 
 def fake(name: str, cost: float, after: Any = ()) -> Any:
@@ -161,7 +161,7 @@ def test_exploring_stays_within_its_limit(explore: float) -> None:
 
 def test_statistics_expire(monkeypatch: pytest.MonkeyPatch) -> None:
     now = 0.0
-    monkeypatch.setattr("predicate_profiler._tuning.monotonic", lambda: now)
+    monkeypatch.setattr("anyall._tuning.monotonic", lambda: now)
     tuned = self_tuning(all, checks(fake("a", 1), fake("b", 1)), expire_after=60)
     tuned._rate = 1.0
     all(tuned({"a": True, "b": True}))

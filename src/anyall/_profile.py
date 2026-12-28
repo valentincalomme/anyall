@@ -9,10 +9,10 @@ from dataclasses import asdict, dataclass
 from time import perf_counter
 from typing import Any
 
-from predicate_profiler._checks import Group, dependencies_of, name_of
-from predicate_profiler._data import Data, Status
-from predicate_profiler._report import duration, table
-from predicate_profiler._results import Checks, Decide, decisive_result
+from anyall._checks import Group, dependencies_of, name_of
+from anyall._data import Data, Status
+from anyall._report import duration, table
+from anyall._results import Checks, Decide, decisive_result
 
 UNDECIDED, DECIDED, RAISED, SKIPPED = range(4)
 

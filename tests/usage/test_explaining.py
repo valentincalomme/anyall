@@ -1,6 +1,6 @@
 def test_explain_a_rejected_order() -> None:
     # --8<-- [start:explain]
-    from predicate_profiler import any_of, checks
+    from anyall import any_of, checks
 
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0

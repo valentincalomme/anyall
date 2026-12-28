@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import (
+from anyall import (
     any_of,
     async_checks,
     async_plan,
@@ -16,7 +16,7 @@ from predicate_profiler import (
     self_tuning,
     together,
 )
-from predicate_profiler._data import plain
+from anyall._data import plain
 
 SECRET = "ada@example.com"
 

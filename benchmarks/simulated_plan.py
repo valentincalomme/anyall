@@ -12,7 +12,7 @@ import json
 import random
 from collections import Counter
 
-from predicate_profiler import any_of, check, checks, plan, profile
+from anyall import any_of, check, checks, plan, profile
 
 calls = Counter()
 

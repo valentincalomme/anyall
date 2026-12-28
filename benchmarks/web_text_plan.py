@@ -14,7 +14,7 @@ from time import perf_counter
 from datatrove.utils.text import split_into_parts
 from web_text import FILTERS, group_of, read
 
-from predicate_profiler import plan
+from anyall import plan
 
 SAMPLES, FRESH = 1600, 1600
 PROPERTIES = {"length": len, "lines": lambda text: text.count("\n")}

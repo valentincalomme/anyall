@@ -30,7 +30,7 @@ from datatrove.pipeline.filters import (
     GopherRepetitionFilter,
 )
 
-from predicate_profiler import checks, profile
+from anyall import checks, profile
 
 PROFILED, FRESH, REPEATS = 2000, 2500, 3
 

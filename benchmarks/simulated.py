@@ -11,7 +11,7 @@ import random
 import sys
 from time import sleep
 
-from predicate_profiler import check, checks, compare, profile
+from anyall import check, checks, compare, profile
 
 PROFILED, FRESH = 1500, 6000
 

@@ -1,4 +1,4 @@
-"""The command line: `python -m predicate_profiler find src`."""
+"""The command line: `python -m anyall find src`."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from predicate_profiler._find import HIDDEN, find, report
+from anyall._find import HIDDEN, find, report
 
 
 def make_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m predicate_profiler")
+    parser = argparse.ArgumentParser(prog="python -m anyall")
     commands = parser.add_subparsers(dest="command", required=True)
     finding = commands.add_parser(
         "find",

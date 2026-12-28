@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import Checks, all_of, any_of, check, checks, plan, profile
-from predicate_profiler._checks import Predicate
+from anyall import Checks, all_of, any_of, check, checks, plan, profile
+from anyall._checks import Predicate
 
 Item = dict[str, Any]
 

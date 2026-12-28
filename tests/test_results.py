@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
-from predicate_profiler import any_of, check, checks
+from anyall import any_of, check, checks
 
 
 @check

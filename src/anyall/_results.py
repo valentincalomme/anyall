@@ -6,10 +6,10 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
-from predicate_profiler._checks import Group, Predicate, name_of
-from predicate_profiler._data import Data, Status, as_json
-from predicate_profiler._formula import Formula, Node
-from predicate_profiler._tree import Ask, Split, Tree
+from anyall._checks import Group, Predicate, name_of
+from anyall._data import Data, Status, as_json
+from anyall._formula import Formula, Node
+from anyall._tree import Ask, Split, Tree
 
 Decide = Callable[[Iterable[object]], bool]
 """The builtin `all` or `any`."""

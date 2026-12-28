@@ -8,7 +8,7 @@ def test_self_tuning() -> None:
         return not blocked & set(account["bio"].split())
 
     # --8<-- [start:define]
-    from predicate_profiler import checks, self_tuning
+    from anyall import checks, self_tuning
 
     account_checks = self_tuning(all, checks(bio_is_clean, email_is_new))
 

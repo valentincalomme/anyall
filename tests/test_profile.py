@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import _profile, all_of, check, checks, compare, profile
-from predicate_profiler._checks import Predicate
-from predicate_profiler._profile import DECIDED, RAISED, SKIPPED, UNDECIDED, Recording
+from anyall import _profile, all_of, check, checks, compare, profile
+from anyall._checks import Predicate
+from anyall._profile import DECIDED, RAISED, SKIPPED, UNDECIDED, Recording
 
 
 def make_checks(count: int, needs: dict[int, list[int]] | None = None) -> list[Predicate]:

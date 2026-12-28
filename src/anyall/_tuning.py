@@ -11,10 +11,10 @@ from threading import Lock
 from time import monotonic, perf_counter
 from typing import Any, Literal
 
-from predicate_profiler._checks import cost_of
-from predicate_profiler._data import Data
-from predicate_profiler._formula import Node
-from predicate_profiler._profile import (
+from anyall._checks import cost_of
+from anyall._data import Data
+from anyall._formula import Node
+from anyall._profile import (
     DECIDED,
     RAISED,
     SKIPPED,
@@ -23,10 +23,10 @@ from predicate_profiler._profile import (
     Recording,
     shuffled,
 )
-from predicate_profiler._report import duration
-from predicate_profiler._results import Checks, Decide, Results
+from anyall._report import duration
+from anyall._results import Checks, Decide, Results
 
-logger = logging.getLogger("predicate_profiler")
+logger = logging.getLogger("anyall")
 
 MIN_SAMPLES = 50
 """Explored inputs needed before the order may change."""

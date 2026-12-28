@@ -33,7 +33,7 @@ The iterable adds about 4 µs per input with three checks. To win that back, a c
 This command reads your code and lists places with several checks. A place in the list is a reason to look, not a reason to move it. It never runs or imports the code.
 
 ```bash
-python -m predicate_profiler find src
+python -m anyall find src
 ```
 
 Take this file as an example:
@@ -64,13 +64,13 @@ It looks inside the functions that a check calls, also in other files that you p
 Speeds are guesses, based on names such as `httpx.get` or `db.execute`. If you know that a function is slow, say so with `--slow`, as often as you need:
 
 ```bash
-python -m predicate_profiler find src --slow in_stock --slow has_permission
+python -m anyall find src --slow in_stock --slow has_permission
 ```
 
 Use `--json` to pass the findings to another tool. It prints one object with the counts and every finding, also the groups that the report only counts. File paths and pieces of your source code are part of it. The format follows the same rules as [the other results](data.md).
 
 ```bash
-python -m predicate_profiler find src --json > findings.json
+python -m anyall find src --json > findings.json
 ```
 
 | Key | Meaning |

@@ -13,7 +13,7 @@ import sqlite3
 import sys
 from time import perf_counter
 
-from predicate_profiler import checks, profile, self_tuning
+from anyall import checks, profile, self_tuning
 
 SAMPLES = 500
 rng = random.Random(0)

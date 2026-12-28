@@ -18,9 +18,8 @@ def small(x: int) -> bool:
 
 @pytest.mark.parametrize("x", range(-3, 14))
 def test_groups_agree_with_all_and_any(x: int) -> None:
-    checks = (positive, even, small)
-    assert all_of(*checks)(x) is all(c(x) for c in checks)
-    assert any_of(*checks)(x) is any(c(x) for c in checks)
+    assert all_of(positive, even, small)(x) is (positive(x) and even(x) and small(x))
+    assert any_of(positive, even)(x) is (positive(x) or even(x))
 
 
 def test_stops_at_the_first_decisive_check() -> None:
@@ -65,3 +64,16 @@ def test_a_nested_group_inherits_what_its_checks_need() -> None:
 def test_rejects_duplicates() -> None:
     with pytest.raises(ValueError, match="twice"):
         all_of(even, even)
+
+
+def test_rejects_a_check_that_could_never_run() -> None:
+    with pytest.raises(ValueError, match="small would never run"):
+        any_of(positive, small)
+
+
+def test_rejects_async_checks_because_they_would_always_pass() -> None:
+    async def refuses(x: int) -> bool:
+        return False
+
+    with pytest.raises(TypeError, match="refuses is async"):
+        any_of(refuses)

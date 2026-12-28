@@ -10,6 +10,9 @@ from time import perf_counter
 from typing import Any
 
 from predicate_profiler._checks import Group, dependencies_of, name_of
+from predicate_profiler._plan import Plan
+from predicate_profiler._report import duration, table
+from predicate_profiler._results import Checks, Decide, decisive_result
 
 UNDECIDED, DECIDED, RAISED, SKIPPED = range(4)
 
@@ -42,6 +45,31 @@ class CheckStats:
         return self.seconds / self.decided if self.decided else float("inf")
 
 
+MAX_RELATIONS = 5
+"""How many relations the report shows."""
+
+
+@dataclass(frozen=True)
+class Relation:
+    """How the result of one check changes what to expect of another."""
+
+    check: str
+    given: str
+    given_passed: bool
+    fail_rate: float
+    """Share of inputs that fail `check` when the result of `given` is known."""
+    usual_fail_rate: float
+    """Share of all inputs that fail `check`, where both checks ran."""
+    inputs: int
+
+    def __str__(self) -> str:
+        return (
+            f"when {self.given} {'passes' if self.given_passed else 'fails'}, "
+            f"{self.check} fails {self.fail_rate:.0%} of the time "
+            f"({self.usual_fail_rate:.0%} overall, {self.inputs:,} inputs)"
+        )
+
+
 class Recording:
     """The result and duration of every check on every sample input.
 
@@ -68,8 +96,8 @@ class Recording:
         self.samples += 1
         self.counts[key] += 1
         totals = self.patterns[key]
-        for i, duration in enumerate(seconds):
-            totals[i] += duration
+        for i, spent in enumerate(seconds):
+            totals[i] += spent
 
     def total_seconds(self, order: Sequence[int]) -> float:
         """Time the recorded inputs would have taken with the checks in this order."""
@@ -98,6 +126,36 @@ class Recording:
             )
             for i, predicate in enumerate(self.group.checks)
         ]
+
+    def relations(self, *, min_inputs: int = 30, min_change: float = 0.1) -> list[Relation]:
+        """Pairs of checks whose results depend on each other, strongest first."""
+        fails = DECIDED if not self.group.decisive else UNDECIDED
+        checks = self.group.checks
+        found = []
+        for i, given in enumerate(checks):
+            for j, other in enumerate(checks):
+                both = {
+                    results: count
+                    for results, count in self.counts.items()
+                    if i != j and {results[i], results[j]} <= {UNDECIDED, DECIDED}
+                }
+                total = sum(both.values())
+                if not total:
+                    continue
+                usual = sum(n for r, n in both.items() if r[j] == fails) / total
+                for given_passed in (True, False):
+                    known = {r: n for r, n in both.items() if (r[i] != fails) is given_passed}
+                    inputs = sum(known.values())
+                    if inputs < min_inputs:
+                        continue
+                    rate = sum(n for r, n in known.items() if r[j] == fails) / inputs
+                    if abs(rate - usual) >= min_change:
+                        found.append(
+                            Relation(
+                                name_of(other), name_of(given), given_passed, rate, usual, inputs
+                            )
+                        )
+        return sorted(found, key=lambda r: -abs(r.fail_rate - r.usual_fail_rate))
 
     def best_order(self) -> tuple[int, ...]:
         """The fastest order that respects dependencies and raises no new errors."""
@@ -174,7 +232,7 @@ def _greedy(size: int, step: Step) -> tuple[int, ...] | None:
 
 @dataclass(frozen=True)
 class Profile:
-    """A suggested order for a group of checks, with the numbers behind it."""
+    """A suggested order for checks, with the numbers behind it."""
 
     recording: Recording
     order: tuple[int, ...]
@@ -200,11 +258,15 @@ class Profile:
         return self.recording.stats()
 
     @property
-    def best(self) -> Group:
+    def relations(self) -> list[Relation]:
+        """Pairs of checks whose results depend on each other, strongest first."""
+        return self.recording.relations()
+
+    @property
+    def best(self) -> Checks:
         """The same checks in the suggested order."""
         group = self.recording.group
-        checks = tuple(group.checks[i] for i in self.order)
-        return Group(checks, decisive=group.decisive, name=group.__name__)
+        return Checks([group.checks[i] for i in self.order], group.__name__)
 
     def __str__(self) -> str:
         return _report(self)
@@ -253,50 +315,56 @@ def _shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
 
 @dataclass(frozen=True)
 class Comparison:
-    """Measured mean seconds per input for two groups."""
+    """Measured mean seconds per input for two versions of the same checks."""
 
     current_seconds: float
     other_seconds: float
 
     @property
     def saving(self) -> float:
-        """Share of the current time that the other group avoids. Negative if slower."""
+        """Share of the current time that the other version avoids. Negative if slower."""
         return 1 - self.other_seconds / self.current_seconds if self.current_seconds else 0.0
 
     def __str__(self) -> str:
         change = f"{abs(self.saving):.0%} {'less' if self.saving >= 0 else 'more'} time"
         return (
-            f"current  {_duration(self.current_seconds)}\n"
-            f"other    {_duration(self.other_seconds)}  ({change})"
+            f"current  {duration(self.current_seconds)}\n"
+            f"other    {duration(self.other_seconds)}  ({change})"
         )
 
 
-def compare(current: Group, other: Group, samples: Iterable[Any]) -> Comparison:
-    """Time two groups as they run in production, stopping early.
+def compare(
+    decide: Decide, current: Checks | Plan, other: Checks | Plan, samples: Iterable[Any]
+) -> Comparison:
+    """Time two orders or plans as they run in production, stopping early.
 
     Each input goes to only one of the two, in turn, so that neither profits
     from work the other has already done for the same input.
     """
-    groups = (current, other)
+    decisive_result(decide)  # refuses anything but all and any
+    versions = (current, other)
     seconds, runs = [0.0, 0.0], [0, 0]
     for position, item in enumerate(samples):
         turn = position % 2
         start = perf_counter()
-        groups[turn](item)
+        decide(versions[turn](item))
         seconds[turn] += perf_counter() - start
         runs[turn] += 1
     if 0 in runs:
-        raise ValueError("comparing two groups takes at least two inputs")
+        raise ValueError("a comparison takes at least two inputs")
     return Comparison(seconds[0] / runs[0], seconds[1] / runs[1])
 
 
-def profile(group: Group, samples: Iterable[Any]) -> Profile:
+def profile(decide: Decide, checks: Checks, samples: Iterable[Any]) -> Profile:
     """Measure the checks on sample inputs and suggest their fastest order.
+
+    `decide` is `all` or `any`, whichever you pass the results to. The best order
+    for one is often a bad order for the other.
 
     Every check runs, so they must be read-only, and each one that calls a
     database or an API will do so once per sample.
     """
-    recording = record(group, samples)
+    recording = record(checks.grouped(decide), samples)
     return Profile(recording, recording.best_order())
 
 
@@ -306,39 +374,29 @@ def _report(result: Profile) -> str:
     stats = recording.stats()
     rows = [("check", "mean", verb, f"time/{verb}")]
     for s in sorted(stats, key=lambda s: s.rank):
-        rank = _duration(s.rank) if s.decided else "never"
-        rows.append((s.name, _duration(s.mean), f"{s.rate:.1%}", rank))
-    widths = [max(len(row[column]) for row in rows) for column in range(4)]
+        rank = duration(s.rank) if s.decided else "never"
+        rows.append((s.name, duration(s.mean), f"{s.rate:.1%}", rank))
     lines = [
-        f"{group.__name__}: {group.kind}, {len(stats)} checks, {recording.samples:,} samples",
+        f"{group.__name__}: {len(stats)} checks for {'any' if group.decisive else 'all'}, "
+        f"{recording.samples:,} samples",
         "",
-        *(
-            "  ".join(
-                cell.ljust(w) if column == 0 else cell.rjust(w)
-                for column, (cell, w) in enumerate(zip(row, widths, strict=True))
-            )
-            for row in rows
-        ),
+        *table(rows),
         "",
-        f"current order  {_duration(result.current_seconds)}",
+        f"current order  {duration(result.current_seconds)}",
     ]
     if result.order == tuple(range(len(stats))):
         lines.append("best order     the current one")
     else:
         lines.append(
-            f"best order     {_duration(result.best_seconds)}  ({result.saving:.0%} less time)"
+            f"best order     {duration(result.best_seconds)}  ({result.saving:.0%} less time)"
         )
         lines += ["", f"suggested: {result.best!r}"]
+    if relations := result.relations:
+        lines += ["", "related checks"]
+        lines += [f"  {relation}" for relation in relations[:MAX_RELATIONS]]
     lines += [
         f"note: {s.name} raised an error on {s.raised:,} of {s.runs:,} inputs"
         for s in stats
         if s.raised
     ]
     return "\n".join(lines)
-
-
-def _duration(seconds: float) -> str:
-    for unit, scale in (("s", 1), ("ms", 1e3), ("µs", 1e6)):
-        if seconds * scale >= 1 or unit == "µs":
-            return f"{seconds * scale:,.2f} {unit}"
-    raise AssertionError

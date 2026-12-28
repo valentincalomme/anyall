@@ -1,7 +1,7 @@
 [project]
 name = "predicate-profiler"
 version = "0.1.0.dev0"
-description = "Find the fastest order for the checks in an any/all."
+description = "Explain your checks, and find the cheapest way to run them."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

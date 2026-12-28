@@ -30,7 +30,7 @@ from datatrove.pipeline.filters import (
     GopherRepetitionFilter,
 )
 
-from predicate_profiler import all_of, profile
+from predicate_profiler import checks, profile
 
 PROFILED, FRESH, REPEATS = 2000, 2500, 3
 
@@ -63,7 +63,7 @@ def read(path, count):
 
 
 def group_of(names):
-    return all_of(*(CHECKS[name] for name in names), name="keep_page")
+    return checks(*(CHECKS[name] for name in names), name="keep_page")
 
 
 def time_order(path, names):
@@ -71,9 +71,9 @@ def time_order(path, names):
     pages = read(path, PROFILED + FRESH)
     group = group_of(names)
     for page in pages[:300]:
-        group(page)
+        all(group(page))
     start = perf_counter()
-    kept = sum(group(page) for page in pages[PROFILED:])
+    kept = sum(all(group(page)) for page in pages[PROFILED:])
     return {"seconds": (perf_counter() - start) / FRESH, "kept": kept}
 
 
@@ -87,13 +87,13 @@ def main():
     pages = read(path, PROFILED + FRESH)
     group = group_of([name for name in FILTERS if name not in left_out])
     for page in pages[-200:]:  # load the tokenizers before timing anything
-        group(page)
-    result = profile(group, pages[:PROFILED])
+        all(group(page))
+    result = profile(all, group, pages[:PROFILED])
     print(result, file=sys.stderr)
 
     orders = {
-        "current": [c.__name__ for c in group.checks],
-        "suggested": [c.__name__ for c in result.best.checks],
+        "current": [c.__name__ for c in group.parts],
+        "suggested": [c.__name__ for c in result.best.parts],
     }
     runs = {name: [] for name in orders}
     for _ in range(REPEATS):

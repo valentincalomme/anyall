@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import selectors
 from selectors import SelectorKey
+from typing import Any
 
 
 class Clock:
@@ -22,7 +23,8 @@ class Clock:
     def loop(self) -> asyncio.AbstractEventLoop:
         """An event loop in which `asyncio.sleep` and timeouts move this clock instead of waiting.
 
-        Work in other threads takes no time on this clock, so don't race it against a timeout.
+        The clock stands still while another thread works, so that work takes no time and a
+        timeout never passes before it is done.
         """
         return _Loop(self)
 
@@ -33,10 +35,12 @@ class _Selector(selectors.DefaultSelector):
     def __init__(self, clock: Clock) -> None:
         super().__init__()
         self._clock = clock
+        self.threads = 0
+        """Pieces of work that other threads do now."""
 
     def select(self, timeout: float | None = None) -> list[tuple[SelectorKey, int]]:
-        if timeout is None:
-            return super().select()  # no timers, so only another thread can wake the loop
+        if timeout is None or (timeout > 0 and self.threads):
+            return super().select()  # only another thread can wake the loop
         ready = super().select(0)
         if not ready:
             self._clock.sleep(max(timeout, 0))
@@ -46,10 +50,20 @@ class _Selector(selectors.DefaultSelector):
 class _Loop(asyncio.SelectorEventLoop):
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
-        super().__init__(_Selector(clock))
+        self._waiting = _Selector(clock)
+        super().__init__(self._waiting)
 
     def time(self) -> float:
         return self._clock.now
+
+    def run_in_executor(self, *args: Any) -> asyncio.Future[Any]:  # type: ignore[override]
+        future = super().run_in_executor(*args)
+        self._waiting.threads += 1
+        future.add_done_callback(self._thread_is_done)
+        return future
+
+    def _thread_is_done(self, _: asyncio.Future[Any]) -> None:
+        self._waiting.threads -= 1
 
     async def shutdown_default_executor(self, timeout: float | None = None) -> None:
         # Its threads end in real time, so a timeout on this clock would pass at once.

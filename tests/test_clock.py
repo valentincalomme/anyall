@@ -10,6 +10,8 @@ from clock import Clock
 
 import anyall
 
+real_sleep = time.sleep
+
 
 def test_sleeping_moves_the_clock(clock: Clock) -> None:
     time.sleep(3600)
@@ -39,6 +41,18 @@ def test_timeouts_follow_the_clock(clock: Clock) -> None:
 
 def test_threads_still_work() -> None:
     assert asyncio.run(asyncio.to_thread(lambda: "done")) == "done"
+
+
+def test_the_clock_stands_still_while_a_thread_works(clock: Clock) -> None:
+    async def main() -> float:
+        nap = asyncio.create_task(asyncio.sleep(10))
+        await asyncio.to_thread(real_sleep, 0.05)
+        done = clock.now
+        await nap
+        return done
+
+    assert asyncio.run(main()) == 0
+    assert clock.now == 10
 
 
 def test_every_module_uses_the_clock(clock: Clock) -> None:

@@ -22,7 +22,13 @@ def test_cut_moves_the_unreleased_changes_to_the_version() -> None:
     assert release.notes(after, "0.1.0") == "- Old.\n"
 
 
-@pytest.mark.parametrize("version", ["0.1.0", "0.2", "v0.2.0", "0.2.0.dev0"])
+def test_a_trial_version_leaves_its_changes_unreleased() -> None:
+    assert release.cut(BEFORE, "0.2.0rc0", datetime.date(2027, 2, 3)) == BEFORE
+    assert release.notes(BEFORE, "0.2.0rc0") == "- New.\n"
+    release.check("v0.2.0rc0", PROJECT | {"version": "0.2.0rc0"}, BEFORE, "someone/anyall")
+
+
+@pytest.mark.parametrize("version", ["0.1.0", "0.2", "v0.2.0", "0.2.0.dev0", "0.2.0-rc0"])
 def test_cut_refuses_a_wrong_version(version: str) -> None:
     with pytest.raises(release.ReleaseError):
         release.cut(BEFORE, version, datetime.date(2027, 2, 3))

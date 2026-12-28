@@ -17,9 +17,10 @@ Every command is a just recipe. The git hooks and CI run the same recipes, so a 
 | Recipe | What it does |
 | --- | --- |
 | `just` / `just check` | ruff, mypy and pytest |
-| `just ci` | everything CI runs: also the docs site, the workflow linters and the package |
+| `just ci` | everything CI runs: also the coverage, the docs site, the workflow linters and the package |
 | `just fix` | let ruff fix what it can |
 | `just test -k plan` | pytest, with any arguments |
+| `just coverage` | pytest, and fail if less than 95% of the code runs |
 | `just docs` / `just serve-docs` | build or serve the docs site |
 | `just release 0.2.0` | set the version and date the changelog, without publishing anything |
 

@@ -2,8 +2,12 @@
 
 [![PyPI](https://img.shields.io/pypi/v/anyall)](https://pypi.org/project/anyall/)
 [![Python versions](https://img.shields.io/pypi/pyversions/anyall)](https://pypi.org/project/anyall/)
-[![CI](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml)
+[![Status](https://img.shields.io/pypi/status/anyall)](https://pypi.org/project/anyall/)
+[![Downloads per month](https://img.shields.io/pypi/dm/anyall)](https://pypistats.org/packages/anyall)
 [![License: MIT](https://img.shields.io/github/license/valentincalomme/anyall)](https://github.com/valentincalomme/anyall/blob/main/LICENSE)
+
+[![CI](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml)
+[![Test coverage](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvalentincalomme%2Fanyall%2Fmain%2Fpyproject.toml&query=%24.tool.coverage.report.fail_under&prefix=%E2%89%A5%20&suffix=%25&label=coverage&color=brightgreen)](https://github.com/valentincalomme/anyall/blob/main/CONTRIBUTING.md#commands)
 [![Types: mypy strict](https://img.shields.io/badge/types-mypy%20strict-blue)](https://mypy-lang.org/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)

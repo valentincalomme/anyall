@@ -189,8 +189,9 @@ class TunedResults(Results):
             # The written way may have stopped earlier, and so never have raised
             # this. Run those checks to give the answer it would give.
             for stage in self._tuned.ways.checks.stages:
-                if not self._errors.keys() & set(stage):
-                    await self._run([c for c in stage if self._can_run(c)], decisive)
+                for check in stage:
+                    if self._can_run(check) and decisive not in self._known.values():
+                        await self._run([check], decisive)
                 self._raise_error_in(stage, decisive)
                 if decisive in self._known.values():
                     return decisive

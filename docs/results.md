@@ -1,6 +1,6 @@
 # Results
 
-These measurements answer two questions: does the predicted saving match the real one, and is it worth having? They were made on 28 December 2026, with Python 3.13 on a 4-core Linux machine.
+These measurements answer two questions: does the predicted saving match the real one, and how large is it, if there is one? They were made on 28 December 2026, with Python 3.13 on a 4-core Linux machine.
 
 ## Simulated checks
 

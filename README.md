@@ -12,9 +12,9 @@ If you know which check that is, write it first and you are done. You don't need
 - **Profile:** measure how long each check takes, how often it fails and how the checks relate, and suggest an order.
 - **Plan:** choose the next check from earlier results and properties of the input.
 - **Fan out or wait:** for async checks, find out which ones to run together.
-- **Self-tune:** keep measuring while the code runs, and change the order when another one is faster. This is a [multi-armed bandit](docs/how-it-works.md#self-tuning-as-a-multi-armed-bandit) problem.
+- **Self-tune:** keep measuring while the code runs, and change the order when another one is faster. This is a [multi-armed bandit](https://github.com/valentincalomme/anyall/blob/main/docs/how-it-works.md#self-tuning-as-a-multi-armed-bandit) problem.
 
-Every result can be printed, or passed on as [data or JSON](docs/data.md).
+Every result can be printed, or passed on as [data or JSON](https://github.com/valentincalomme/anyall/blob/main/docs/data.md).
 
 The checks stay in `all` and `any`: `all(order_checks(order))`.
 
@@ -22,12 +22,12 @@ The checks stay in `all` and `any`: `all(order_checks(order))`.
 
 This was built to see if it could be built, and to learn about measuring and improving code. It is not meant to give large speed-ups in production.
 
-The order of checks is usually far down the list of things to optimise. First ask whether you need the check at all, and whether the check itself can be faster. In the [measurements](docs/results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
+The order of checks is usually far down the list of things to optimise. First ask whether you need the check at all, and whether the check itself can be faster. In the [measurements](https://github.com/valentincalomme/anyall/blob/main/docs/results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
 
-This is a prototype, so names of functions can still change. Start with [Getting started](docs/start.md), or go through the [tutorial](docs/tutorial.md).
+This is a prototype, so names of functions can still change. Start with [Getting started](https://github.com/valentincalomme/anyall/blob/main/docs/start.md), or go through the [tutorial](https://github.com/valentincalomme/anyall/blob/main/docs/tutorial.md).
 
-To find conditions in your own code where the order may matter, run `python -m anyall find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
+To find conditions in your own code where the order may matter, run `python -m anyall find src`. It only reads the code. [docs/migrate.md](https://github.com/valentincalomme/anyall/blob/main/docs/migrate.md) explains the rest.
 
 ## Work on it
 
-Run `just check` for the fast checks, `just ci` for everything CI runs, and `just serve-docs` to read the docs with their examples filled in.
+Run `just check` for the fast checks, `just ci` for everything CI runs, and `just serve-docs` to read the docs with their examples filled in. [CONTRIBUTING.md](https://github.com/valentincalomme/anyall/blob/main/CONTRIBUTING.md) has the rest, and the [changelog](https://github.com/valentincalomme/anyall/blob/main/CHANGELOG.md) says what changed.

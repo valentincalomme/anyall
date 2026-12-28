@@ -1,7 +1,7 @@
 import random
+import time
 from collections.abc import Sequence
 from itertools import permutations
-from time import sleep
 from typing import Any
 
 import pytest
@@ -163,12 +163,13 @@ def test_shared_work_is_not_charged_to_one_check() -> None:
 
     def load(item: dict[str, bool]) -> bool:
         if "loaded" not in item:
-            sleep(0.001)
+            time.sleep(0.001)
             item["loaded"] = True
         return True
 
     one, two = _profile.record(every(first, second), ({} for _ in range(200))).stats()
-    assert one.mean == pytest.approx(two.mean, rel=0.5)
+    assert one.mean + two.mean == pytest.approx(0.001)
+    assert one.mean == pytest.approx(two.mean, rel=0.2)
 
 
 def test_compare_gives_each_input_to_one_group() -> None:
@@ -176,7 +177,7 @@ def test_compare_gives_each_input_to_one_group() -> None:
 
     def slow(x: int) -> bool:
         seen.append(("slow", x))
-        sleep(0.002)
+        time.sleep(0.002)
         return True
 
     def fast(x: int) -> bool:
@@ -185,8 +186,9 @@ def test_compare_gives_each_input_to_one_group() -> None:
 
     result = compare(all, checks(slow), checks(fast), range(4))
     assert seen == [("slow", 0), ("fast", 1), ("slow", 2), ("fast", 3)]
-    assert result.saving > 0.5
-    assert "less time" in str(result)
+    assert result.before == pytest.approx(0.002)
+    assert result.after == 0
+    assert "100% less time" in str(result)
 
 
 def test_compare_needs_two_inputs() -> None:
@@ -196,7 +198,7 @@ def test_compare_needs_two_inputs() -> None:
 
 def test_suggested_group_gives_the_same_answers() -> None:
     def slow_never_decides(x: int) -> bool:
-        sleep(0.001)
+        time.sleep(0.001)
         return x < 0
 
     def fast_often_decides(x: int) -> bool:
@@ -205,7 +207,7 @@ def test_suggested_group_gives_the_same_answers() -> None:
     group = checks(slow_never_decides, fast_often_decides, name="either")
     result = profile(any, group, range(20))
     assert result.best.parts == (fast_often_decides, slow_never_decides)
-    assert 0.3 < result.saving < 0.7
+    assert result.saving == pytest.approx(0.5)
     assert [any(group(x)) for x in range(20)] == [any(result.best(x)) for x in range(20)]
     assert "suggested: checks(fast_often_decides, slow_never_decides)" in str(result)
 

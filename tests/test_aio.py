@@ -188,7 +188,8 @@ def test_compare_measures_both() -> None:
     items = [{"a": True, "b": True} for _ in range(20)]
     current, other = aio.checks(a, b), aio.checks(aio.together(a, b))
     timed = asyncio.run(aio.compare(all, current, other, items, clients=5))
-    assert timed.saving > 0.2
+    assert timed.before == pytest.approx(0.006)
+    assert timed.after == pytest.approx(0.003)
 
 
 def test_a_plan_notices_when_running_together_is_slower() -> None:

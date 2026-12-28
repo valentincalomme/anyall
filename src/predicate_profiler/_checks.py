@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable, Iterable
 from typing import Any, TypeVar, overload
 
@@ -74,6 +75,10 @@ class Group:
     def __init__(self, checks: tuple[Predicate, ...], *, decisive: bool, name: str | None):
         if len(set(checks)) != len(checks):
             raise ValueError("the same check appears twice")
+        for predicate in checks:
+            if inspect.iscoroutinefunction(predicate):
+                # Its result would be a coroutine, which always counts as a pass.
+                raise TypeError(f"{name_of(predicate)} is async, which is not supported")
         for position, predicate in enumerate(checks):
             too_late = dependencies_of(predicate) & set(checks[position:])
             if too_late:

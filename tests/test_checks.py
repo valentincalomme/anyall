@@ -69,3 +69,11 @@ def test_rejects_duplicates() -> None:
 def test_rejects_a_check_that_could_never_run() -> None:
     with pytest.raises(ValueError, match="small would never run"):
         any_of(positive, small)
+
+
+def test_rejects_async_checks_because_they_would_always_pass() -> None:
+    async def refuses(x: int) -> bool:
+        return False
+
+    with pytest.raises(TypeError, match="refuses is async"):
+        any_of(refuses)

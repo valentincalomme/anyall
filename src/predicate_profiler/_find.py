@@ -11,7 +11,9 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import Any, ClassVar
 
+from predicate_profiler._data import Data
 from predicate_profiler._speed import Function, Guess, Index, Module, Speed, read_module, walk_here
 
 BOOLEAN_NAME = re.compile(r"_*(is|has|have|can|should|must|allows?|matches|valid)(_|$)")
@@ -43,6 +45,14 @@ class Part:
 
 
 @dataclass(frozen=True)
+class Note:
+    """Something that needs care when the checks move."""
+
+    kind: str
+    text: str
+
+
+@dataclass(frozen=True)
 class Finding:
     path: Path
     line: int
@@ -52,7 +62,48 @@ class Finding:
     parts: tuple[Part, ...]
     verdict: Verdict
     reason: str
-    notes: tuple[str, ...] = ()
+    notes: tuple[Note, ...] = ()
+
+    def as_dict(self) -> dict[str, Any]:
+        judged = self.verdict is not Verdict.TEST
+        return {
+            "path": str(self.path),
+            "line": self.line,
+            "where": self.where,
+            "shape": self.shape.replace("`", "").replace(" ", "_"),
+            "verdict": self.verdict.name.lower(),
+            "reason": self.reason,
+            "checks": [
+                {
+                    "code": part.text,
+                    "speed": part.guess.speed.name.lower() if judged else None,
+                    "reason": part.guess.reason or None,
+                }
+                for part in self.parts
+            ],
+            "notes": [{"kind": note.kind, "text": note.text} for note in self.notes],
+        }
+
+
+@dataclass(frozen=True)
+class Findings(Data):
+    """Everything that was found, and the files that could not be read."""
+
+    kind: ClassVar[str] = "findings"
+
+    items: tuple[Finding, ...]
+    unread: dict[Path, str]
+
+    def _content(self) -> dict[str, Any]:
+        count = Counter(finding.verdict for finding in self.items)
+        return {
+            "counts": {verdict.name.lower(): count[verdict] for verdict in Verdict},
+            "findings": [finding.as_dict() for finding in self.items],
+            "unread": [{"path": str(path), "error": why} for path, why in self.unread.items()],
+        }
+
+    def __str__(self) -> str:
+        return report(self)
 
 
 def python_files(paths: Iterable[Path]) -> Iterator[Path]:
@@ -78,7 +129,7 @@ def python_files(paths: Iterable[Path]) -> Iterator[Path]:
                 yield file
 
 
-def find(paths: Iterable[Path], slow: Iterable[str] = ()) -> tuple[list[Finding], dict[Path, str]]:
+def find(paths: Iterable[Path], slow: Iterable[str] = ()) -> Findings:
     """The checks in these files and folders, and the files that could not be read.
 
     `slow` names functions that are known to be slow.
@@ -95,7 +146,7 @@ def find(paths: Iterable[Path], slow: Iterable[str] = ()) -> tuple[list[Finding]
         finder = Finder(module, index)
         finder.visit_block(module.tree.body)
         findings += sorted(finder.findings, key=lambda finding: finding.line)
-    return findings, unread
+    return Findings(tuple(findings), unread)
 
 
 class Finder:
@@ -218,7 +269,8 @@ class Finder:
             if len(parts) > 1:
                 same = len({ast.dump(node) for node in exits}) == 1
                 kind = type(exits[0]).__name__.lower()
-                note = [] if same else ["the exits differ, so the order decides which one is used"]
+                text = "the exits differ, so the order decides which one is used"
+                note = [] if same else [Note("exits_differ", text)]
                 first = parts[0][-1]
                 self._add(first, f"early `{kind}`", parts, notes=note)
                 covered.update(n for part in parts for n in walk_here(part[-1]))
@@ -287,7 +339,7 @@ class Finder:
         parts: Sequence[Sequence[ast.AST]],
         *,
         eager: bool = False,
-        notes: Sequence[str] = (),
+        notes: Sequence[Note] = (),
     ) -> None:
         if not any(isinstance(n, ast.Call) for part in parts for p in part for n in walk_here(p)):
             return  # only comparisons, so never worth it
@@ -303,7 +355,7 @@ class Finder:
         parts: Sequence[Part],
         *,
         eager: bool = False,
-        notes: Sequence[str] = (),
+        notes: Sequence[Note] = (),
     ) -> None:
         speeds = [part.guess.speed for part in parts]
         verdict, reason = judge(speeds, _needs(parts), eager=eager)
@@ -320,16 +372,20 @@ class Finder:
             )
         )
 
-    def _notes(self, parts: Sequence[Part]) -> Iterator[str]:
+    def _notes(self, parts: Sequence[Part]) -> Iterator[Note]:
         for j, part in enumerate(parts):
             if any(_relies_on(part, earlier) for earlier in parts[:j]):
-                yield f"`{_cut(part.text)}` may rely on a check before it"
+                yield Note(
+                    "may_rely_on_earlier", f"`{_cut(part.text)}` may rely on a check before it"
+                )
         everything = [n for part in parts for node in part.nodes for n in walk_here(node)]
         changes = {name for part in parts for name in _changes(part)}
         if changes:
-            yield f"may change something: {', '.join(sorted(changes))}"
+            yield Note(
+                "may_change_something", f"may change something: {', '.join(sorted(changes))}"
+            )
         if any(isinstance(n, ast.Await) for n in everything):
-            yield "uses await, so it needs `async_checks`"
+            yield Note("uses_await", "uses await, so it needs `async_checks`")
         called = {
             n.func.id
             for n in everything
@@ -345,7 +401,9 @@ class Finder:
         made = set().union(*(_targets(node) for part in parts for node in part.nodes))
         inputs = sorted(set().union(*(_names(n) for p in parts for n in p.nodes)) - known - made)
         if len(inputs) > 1:
-            yield f"has {len(inputs)} inputs to combine: {', '.join(inputs)}"
+            yield Note(
+                "several_inputs", f"has {len(inputs)} inputs to combine: {', '.join(inputs)}"
+            )
 
     def _where(self) -> str:
         names = [function.name for function in self.functions]
@@ -512,10 +570,9 @@ HIDDEN = {
 """What the report only counts, and the option that shows it."""
 
 
-def report(
-    findings: Sequence[Finding], unread: dict[Path, str], show: Iterable[Verdict] = ()
-) -> str:
+def report(found: Findings, show: Iterable[Verdict] = ()) -> str:
     """What was found: always the checks worth a look, and what `show` adds."""
+    findings, unread = found.items, found.unread
     shown = {Verdict.LOOK, *show}
     lines = []
     for verdict in Verdict:
@@ -555,4 +612,4 @@ def _describe(finding: Finding) -> Iterator[str]:
         speed = "" if finding.verdict is Verdict.TEST else str(part.guess)
         yield f"    {text:<{width}}  {speed}".rstrip()
     for note in finding.notes:
-        yield f"  note: {note}"
+        yield f"  note: {note.text}"

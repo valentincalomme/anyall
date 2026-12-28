@@ -29,6 +29,7 @@ def make_parser() -> argparse.ArgumentParser:
     finding.add_argument("--unclear", action="store_true", help="show checks of unknown speed")
     finding.add_argument("--leave", action="store_true", help="show checks to leave as they are")
     finding.add_argument("--tests", action="store_true", help="show tests with several asserts")
+    finding.add_argument("--json", action="store_true", help="print everything found as JSON")
     return parser
 
 
@@ -37,9 +38,12 @@ def main(arguments: Sequence[str] | None = None) -> None:
     options = parser.parse_args(arguments)
     if missing := [str(path) for path in options.paths if not path.exists()]:
         parser.error(f"not found: {', '.join(missing)}")
-    findings, unread = find(options.paths, options.slow)
+    found = find(options.paths, options.slow)
+    if options.json:
+        print(found.to_json(indent=2))
+        return
     show = [verdict for verdict, option in HIDDEN.items() if getattr(options, option[2:])]
-    print(report(findings, unread, show))
+    print(report(found, show))
 
 
 if __name__ == "__main__":

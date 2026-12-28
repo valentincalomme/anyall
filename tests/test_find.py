@@ -1,5 +1,6 @@
 """Finding checks in existing code."""
 
+import json
 import textwrap
 from pathlib import Path
 
@@ -12,9 +13,9 @@ from predicate_profiler._find import Finding, Verdict, find
 def scan(folder: Path, code: str, *slow: str) -> list[Finding]:
     file = folder / "code.py"
     file.write_text(textwrap.dedent(code), encoding="utf-8")
-    findings, unread = find([file], slow)
-    assert not unread
-    return findings
+    found = find([file], slow)
+    assert not found.unread
+    return list(found.items)
 
 
 def scan_one(folder: Path, code: str, *slow: str) -> Finding:
@@ -95,7 +96,7 @@ def test_early_returns(tmp_path: Path) -> None:
         "is_paid(order)",
     ]
     assert finding.verdict is Verdict.LOOK
-    assert "has 2 inputs to combine: db, order" in finding.notes
+    assert "has 2 inputs to combine: db, order" in [note.text for note in finding.notes]
 
 
 def test_filters_in_a_loop(tmp_path: Path) -> None:
@@ -128,7 +129,9 @@ def test_later_checks_that_need_the_loaded_row(tmp_path: Path) -> None:
     )
     assert finding.verdict is Verdict.LEAVE
     assert finding.reason == "the checks after the slowest one rely on it"
-    assert "the exits differ, so the order decides which one is used" in finding.notes
+    assert "the exits differ, so the order decides which one is used" in [
+        note.text for note in finding.notes
+    ]
 
 
 def test_looks_inside_functions_in_other_files(tmp_path: Path) -> None:
@@ -142,8 +145,7 @@ def test_looks_inside_functions_in_other_files(tmp_path: Path) -> None:
     (package / "orders.py").write_text(
         "from .stock import in_stock\n\nok = bool(in_stock(order) and order.paid)\n"
     )
-    findings, _ = find([tmp_path])
-    (finding,) = findings
+    (finding,) = find([tmp_path]).items
     assert finding.verdict is Verdict.LOOK
     assert finding.parts[0].guess.reason == "network, httpx.get, in load (stock.py:6)"
 
@@ -187,7 +189,7 @@ def test_await_is_slow_and_noted(tmp_path: Path) -> None:
     code = "async def f(x):\n    if await allowed(x) and x.active:\n        pass"
     finding = scan_one(tmp_path, code)
     assert finding.verdict is Verdict.LOOK
-    assert "uses await, so it needs `async_checks`" in finding.notes
+    assert "uses await, so it needs `async_checks`" in [note.text for note in finding.notes]
 
 
 def test_asserts_in_a_row(tmp_path: Path) -> None:
@@ -224,6 +226,35 @@ def test_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     output = capsys.readouterr().out
     assert "code.py:1  top of the file, `and`" in output
     assert "show with" not in output
+
+
+def test_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "broken.py").write_text("def (")
+    (tmp_path / "test_code.py").write_text(
+        "async def f(x):\n    return bool(await a(x) and x.b)\n\n"
+        "def test_f():\n    assert a\n    assert b\n    assert c\n"
+    )
+    main(["find", str(tmp_path), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert list(data) == ["kind", "counts", "findings", "unread"]
+    assert data["counts"] == {"look": 1, "unclear": 0, "leave": 0, "test": 1}
+    look, asserts = data["findings"]
+    assert look == {
+        "path": str(tmp_path / "test_code.py"),
+        "line": 2,
+        "where": "f",
+        "shape": "and",
+        "verdict": "look",
+        "reason": "a slow check runs before one that could go first",
+        "checks": [
+            {"code": "await a(x)", "speed": "slow", "reason": "await a(x)"},
+            {"code": "x.b", "speed": "cheap", "reason": None},
+        ],
+        "notes": [{"kind": "uses_await", "text": "uses await, so it needs `async_checks`"}],
+    }
+    assert asserts["shape"] == "asserts_in_a_row"
+    assert {check["speed"] for check in asserts["checks"]} == {None}
+    assert data["unread"][0]["path"] == str(tmp_path / "broken.py")
 
 
 def test_unknown_path(tmp_path: Path) -> None:

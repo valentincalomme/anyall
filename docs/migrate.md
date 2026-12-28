@@ -67,6 +67,22 @@ Speeds are guesses, based on names such as `httpx.get` or `db.execute`. If you k
 python -m predicate_profiler find src --slow in_stock --slow has_permission
 ```
 
+Use `--json` to pass the findings to another tool. It prints one object with the counts and every finding, also the groups that the report only counts. File paths and pieces of your source code are part of it. The format follows the same rules as [the other results](data.md).
+
+```bash
+python -m predicate_profiler find src --json > findings.json
+```
+
+| Key | Meaning |
+| --- | --- |
+| `kind` | always `findings` |
+| `counts` | number of findings per verdict |
+| `findings` | one object per place: `path`, `line`, `where`, `shape`, `verdict`, `reason`, `checks` and `notes` |
+| `findings[].verdict` | `look`, `unclear`, `leave` or `test` |
+| `findings[].checks` | the `code` of each check, its guessed `speed` (`cheap`, `unclear`, `slow`, or `null` for asserts) and the `reason` |
+| `findings[].notes` | a `kind`, such as `uses_await` or `several_inputs`, and a `text` for people |
+| `unread` | `path` and `error` of each file that could not be read |
+
 The notes in the report point to what needs care when you move the checks. They are explained below.
 
 !!! note "What to expect"

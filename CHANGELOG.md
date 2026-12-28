@@ -4,8 +4,6 @@ What changed in each release, for people who use the package. What you can rely 
 
 ## Unreleased
 
-## 0.1.0 (2026-12-28)
-
 The first release.
 
 ### Added

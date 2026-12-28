@@ -1,7 +1,10 @@
 """The docs only show tested code, and leave out nothing that is public."""
 
+import inspect
 import re
 from pathlib import Path
+
+import pytest
 
 import anyall
 from anyall.__main__ import make_parser
@@ -41,11 +44,65 @@ def test_pages_hold_no_python_of_their_own() -> None:
             assert all(INCLUDE.fullmatch(line) for line in block.splitlines()), path
 
 
+REFERENCE = PAGES[DOCS / "reference.md"]
+ENTRIES = {
+    name: text.split("\n## ")[0]
+    for name, text in re.findall(
+        r"^### `([\w.]+)`\n(.*?)(?=^### |\Z)", REFERENCE, re.MULTILINE | re.DOTALL
+    )
+}
+PUBLIC = {name: getattr(anyall, name) for name in anyall.__all__} | {
+    f"aio.{name}": getattr(anyall.aio, name) for name in anyall.aio.__all__
+}
+INTERNAL = {
+    "Checks": {"formula", "grouped"},
+    "Comparison": {"kind"},
+    "Explanation": {"kind"},
+    "Group": {"decisive"},
+    "Plan": {"formula", "group", "kind", "tree"},
+    "Profile": {"kind", "recording"},
+    "TunedChecks": {"checks", "decisive", "learn", "minimise", "needs", "order", "random"},
+    "TuningInfo": {"kind"},
+    "Usage": {"data"},
+    "aio.Checks": {"needs"},
+    "aio.Option": {"data"},
+    "aio.Plan": {"kind"},
+    "aio.Results": {"decide"},
+}
+
+
 def test_everything_public_is_documented() -> None:
-    page = (DOCS / "reference.md").read_text(encoding="utf-8")
-    names = re.findall(r"^## `([\w.]+)", page, re.MULTILINE)
-    public = set(anyall.__all__) | {f"aio.{name}" for name in anyall.aio.__all__}
-    assert set(names) == public
+    assert set(ENTRIES) == set(PUBLIC)
+
+
+@pytest.mark.parametrize("name", [n for n, v in PUBLIC.items() if inspect.isfunction(v)])
+def test_signatures_are_up_to_date(name: str) -> None:
+    arguments = [
+        f"*{p.name}"
+        if p.kind is p.VAR_POSITIONAL
+        else p.name
+        if p.default is p.empty
+        else f"{p.name}={p.default!r}".replace("'", '"')
+        for p in inspect.signature(PUBLIC[name]).parameters.values()
+        if not (name == "check" and p.name == "func")
+    ]
+    assert f"{name}({', '.join(arguments)})`" in ENTRIES[name]
+
+
+@pytest.mark.parametrize("name", [n for n, v in PUBLIC.items() if inspect.isclass(v)])
+def test_every_attribute_is_documented(name: str) -> None:
+    found = {a for a in dir(PUBLIC[name]) if not a.startswith("_")}
+    found |= set(getattr(PUBLIC[name], "__dataclass_fields__", {}))
+    source = inspect.getsource(PUBLIC[name])
+    found |= set(re.findall(r"^        self\.([a-z]\w*)(?:: [^=]+)? = ", source, re.MULTILINE))
+    rows = re.findall(r"^\| (`.+?) \|", ENTRIES[name], re.MULTILINE)
+    documented = {
+        entry.removeprefix("await ").split("(")[0]
+        for row in rows
+        for entry in re.findall(r"`([^`]+)`", row)
+    }
+    assert found - documented == INTERNAL.get(name, set())
+    assert documented <= found
 
 
 def test_links_between_pages_work() -> None:

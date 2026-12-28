@@ -134,11 +134,7 @@ You can also put your original conditions in the order you found, and drop `chec
 
 ### Checks with several inputs
 
-A check takes one input. Put the values that belong together in one object:
-
-```python
---8<-- "tests/usage/test_migrating.py:inputs"
-```
+A check takes one input. Put the values that belong together in one object, as in [Use several inputs](patterns.md#use-several-inputs).
 
 ### Checks that use await
 
@@ -152,15 +148,7 @@ After that, [a plan](async.md#let-a-plan-choose) can suggest which checks to run
 
 ### A different message or error for each check
 
-The report says "the exits differ". Keep the messages next to the checks:
-
-```python
---8<-- "tests/usage/test_migrating.py:messages"
-```
-
-`first_problem` stops at the first failure, as before. `all_problems` runs every check, so it can take longer.
-
-A new order changes which message comes first. Be careful with access checks: if "not found" and "not allowed" change places, someone may learn that a page exists.
+The report says "the exits differ". Keep the messages next to the checks, as in [Show a message for each problem](patterns.md#show-a-message-for-each-problem). A new order changes which message comes first.
 
 ### A value that later code needs
 
@@ -168,7 +156,7 @@ Often the first check loads something, such as a row from a database, and the re
 
 ### Asserts in a test
 
-Collect the checks once and show all of them when the test fails, as in [Explain in tests](guide.md#explain-in-tests). Keep plain asserts for comparisons such as `assert total == 3`: pytest shows both values, and an explanation only shows that the check failed.
+Collect the checks once and show all of them when the test fails, as in [Show every failure in a test](patterns.md#show-every-failure-in-a-test).
 
 ## Leave these as they are
 
@@ -176,4 +164,5 @@ Collect the checks once and show all of them when the test fails, as in [Explain
 - **A slow check that already runs last**, unless you want the explanation.
 - **Fallback values**, such as `name = given or default`. They pick a value and are not checks.
 - **Checks that change something**, such as `save()`. Their order is part of what the code does. The report says "may change something".
+- **Checks that edit their input.** The next check then sees something else, so another order can [give another answer](guide.md#checks-that-change-their-input).
 - **One check over many items**, such as `all(is_valid(item) for item in items)`. The order of the items matters there, not the order of the checks.

@@ -1,12 +1,26 @@
 # Profile your checks
 
+A profile measures your checks and suggests an order. The examples on this page use these checks:
+
+```python
+--8<-- "tests/usage/test_orders.py:define"
+```
+
+Run every check on a list of sample inputs, and print the report:
+
+```python
+--8<-- "tests/usage/test_orders.py:profile"
+```
+
+[Step 5 of the tutorial](tutorial.md#5-measure) explains how to read it.
+
 ## Choose the sample
 
 Use inputs that look like those in production. A sample with too few rejected inputs gives a different answer than the real mix would.
 
 Profiling runs every check on every input, so:
 
-- checks must not change anything, including the input itself
+- checks must not change anything, including [the input itself](#checks-that-change-their-input)
 - every database or API that a check calls is called once per sample input
 
 ## Checks that rely on each other
@@ -25,6 +39,14 @@ The profiler only suggests orders that respect this, and `checks` refuses an ord
 
 If the other check failed, this one does not run and gives no result. That suits `all`, which has stopped by then.
 
+## Checks that change their input
+
+A check that edits its input changes what the next check sees. Another order can then give another answer, and the package cannot notice that. This also holds for plans, async checks and self-tuning.
+
+It happens in real code. Four text filters behind the FineWeb dataset run one after the other, and one of them removes lines from the text. The [fastest order](results.md#the-same-filters-as-the-real-pipeline-runs-them) took 34% less time, but changed 3.6% of the pages that were kept.
+
+Split such a function in two: a check that only looks, and a step that edits the input afterwards. If that is not possible, keep the order you have.
+
 ## How checks relate
 
 A report also lists checks whose results depend on each other, for example:
@@ -39,33 +61,9 @@ If two checks nearly always fail together, one of them may be redundant. `relati
 --8<-- "tests/usage/test_orders.py:relations"
 ```
 
-## Explain in tests
+## Nested checks
 
-Use the explanation as the message of an assertion. A failing test then shows every check, not only the first that failed.
-
-```python
---8<-- "tests/usage/test_explaining.py:assert"
-```
-
-This is what an explanation looks like:
-
-```python
---8<-- "tests/usage/test_explaining.py:output"
-```
-
-## Fast or complete
-
-Speed comes from stopping early, and a full explanation needs every result. You do not have to choose up front: keep the results in a variable, pass them to `all`, and call `explain` only if someone needs to see why. The results remember what already ran, so only the rest is added.
-
-Results are not an answer by themselves. `if order_checks(order):` raises an error, so that a forgotten `all` does not go unnoticed.
-
-## Nest checks
-
-`some` and `every` combine checks into one that you can use inside others. A profile treats it as one check. A plan looks inside and can run its parts at different moments.
-
-```python
---8<-- "tests/usage/test_orders.py:nested"
-```
+A profile treats [`some` and `every`](patterns.md#accept-one-of-several-conditions) as one check, and only looks for the best place for the whole group. A [plan](plans.md) looks inside and can run its parts at different moments.
 
 ## Confirm the saving
 

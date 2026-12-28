@@ -6,15 +6,22 @@ docs_dir = "docs"
 watch = ["tests/usage"]
 nav = [
   { "Home" = "index.md" },
-  { "Move to checks" = "migrate.md" },
-  { "Profile your checks" = "guide.md" },
-  { "Plan paid and slow checks" = "plans.md" },
-  { "Fan out or wait" = "async.md" },
-  { "Self-tuning" = "self-tuning.md" },
-  { "Use results as data" = "data.md" },
-  { "How it works" = "how-it-works.md" },
-  { "Results" = "results.md" },
+  { "Getting started" = "start.md" },
+  { "Tutorial" = "tutorial.md" },
+  { "Common patterns" = "patterns.md" },
+  { "Guides" = [
+    { "Move to checks" = "migrate.md" },
+    { "Profile your checks" = "guide.md" },
+    { "Plan paid and slow checks" = "plans.md" },
+    { "Fan out or wait" = "async.md" },
+    { "Self-tuning" = "self-tuning.md" },
+    { "Use results as data" = "data.md" },
+  ] },
   { "Reference" = "reference.md" },
+  { "Background" = [
+    { "How it works" = "how-it-works.md" },
+    { "Results" = "results.md" },
+  ] },
 ]
 
 [project.theme]

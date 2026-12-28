@@ -70,23 +70,3 @@ def test_dependencies() -> None:
     with pytest.raises(ValueError, match="is_positive must come after is_number"):
         checks(is_positive, is_number)
     # --8<-- [end:wrong-order]
-
-
-def test_any_of_inside_checks() -> None:
-    # --8<-- [start:nested]
-    from anyall import checks, some
-
-    def is_active(user: dict[str, bool]) -> bool:
-        return user["active"]
-
-    def is_owner(user: dict[str, bool]) -> bool:
-        return user["owner"]
-
-    def is_admin(user: dict[str, bool]) -> bool:
-        return user["admin"]
-
-    has_role = some(is_owner, is_admin, name="has_role")
-    edit_checks = checks(is_active, has_role)
-
-    assert all(edit_checks({"active": True, "owner": False, "admin": True}))
-    # --8<-- [end:nested]

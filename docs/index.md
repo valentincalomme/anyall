@@ -1,5 +1,7 @@
 # predicate-profiler
 
+This package helps you write faster and cheaper code for your own use case. It measures your checks on your data, and tells you which order, plan or mix of parallel calls suits them.
+
 Real code often has to check several things at once: is this order valid, may this reply be sent, is this page worth keeping? `all` and `any` give you one answer, and two problems. They do not say what failed, and they run the checks in the order you wrote them, even when a slow or paid check could have been skipped.
 
 With this package you define your checks once, and then:
@@ -60,6 +62,7 @@ The package never changes the order by itself. You copy the suggested line into 
 
 - [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
 - [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
+- [Fan out or wait](async.md): async checks, one by one or together.
 - [How it works](how-it-works.md): how the best order and the best plan are found.
 - [Results](results.md): predicted and measured savings.
 - [Reference](reference.md): all public names.

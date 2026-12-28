@@ -1,12 +1,22 @@
 # Move to checks
 
-You do not have to move all your conditions. Most should stay as they are. This page shows how to find the few that are worth it, and how to move them without changing what your code does.
+Most code does not need this package. `all`, `any`, `and` and `or` stop as soon as the answer is known, so often it is enough to put the check that is fast and often fails first, by hand.
 
-## Is it worth it?
+This page helps you find conditions where the order may matter. It then shows how to move them to `checks`, if you want to measure them, see everything that failed, or try a plan or self-tuning.
 
-Moving pays off in two cases.
+## Is the order your problem?
 
-**You want to save time or money.** All of these have to be true:
+First ask the simpler questions. Do you need the check at all? Can the slow check itself be faster? Either can gain more than a better order.
+
+If one order is clearly better, write it down by hand and you are done:
+
+```python
+--8<-- "tests/usage/test_migrating.py:by-hand"
+```
+
+Moving to `checks` can be useful in two cases.
+
+**You want to know which order is best, and cannot tell by looking.** All of these have to be true for it to matter:
 
 - There are at least two checks, and one is slow or paid: it calls a database, an API, a language model or another program.
 - Another check could run before the slow one.
@@ -18,9 +28,9 @@ The iterable adds about 4 µs per input with three checks. To win that back, a c
 
 **You want to see everything that failed.** Then speed does not matter, and `explain` is the reason to move.
 
-## Find candidates
+## Find conditions to look at
 
-This command reads your code and lists places with several checks. It never runs or imports the code.
+This command reads your code and lists places with several checks. A place in the list is a reason to look, not a reason to move it. It never runs or imports the code.
 
 ```bash
 python -m predicate_profiler find src
@@ -46,7 +56,7 @@ It looks inside the functions that a check calls, also in other files that you p
 
 | Group | Meaning | Option to show it |
 | --- | --- | --- |
-| worth measuring | a slow check runs before one that could go first | always shown |
+| worth a look | a slow check runs before one that could go first | always shown |
 | unclear | the command cannot tell how slow a check is | `--unclear` |
 | to leave as they are | every check is cheap, or the slow one already has the best place | `--leave` |
 | tests with several asserts in a row | the first failure hides the others | `--tests` |
@@ -60,7 +70,7 @@ python -m predicate_profiler find src --slow in_stock --slow has_permission
 The notes in the report point to what needs care when you move the checks. They are explained below.
 
 !!! note "What to expect"
-    On six published packages (datatrove, django-oscar, Label Studio, MLflow, Open WebUI and Wagtail) the command listed 143 places as worth measuring and 5,036 to leave as they are. Four of the six had nothing worth measuring. Of the 143 places, 133 were in Open WebUI, and most of those use `await`.
+    On six published packages (datatrove, django-oscar, Label Studio, MLflow, Open WebUI and Wagtail) the command listed 143 places as worth a look and 5,036 to leave as they are. Four of the six had nothing worth a look. Of the 143 places, 133 were in Open WebUI, and most of those use `await`.
 
 ## Move them in five steps
 
@@ -94,7 +104,7 @@ Profiling runs every check on every sample, so first make sure that no check cha
 
 Use [`compare`](guide.md#confirm-the-saving) on other inputs. If the saving is too small to matter, go back to the old code.
 
-If you only wanted a better order, you can also put your original conditions in that order. Then your code does not need this package when it runs.
+You can also put your original conditions in the order you found, and drop `checks` again. Then you only used this package to measure, and your code does not need it when it runs.
 
 ## Common cases
 

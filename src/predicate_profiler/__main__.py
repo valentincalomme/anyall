@@ -14,8 +14,8 @@ def make_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     finding = commands.add_parser(
         "find",
-        help="find checks in existing code that may be worth migrating",
-        description="Find checks in existing code that may be worth migrating. "
+        help="find conditions where the order of the checks may matter",
+        description="Find conditions where the order of the checks may matter. "
         "The code is only read, never run, so the speeds are guesses.",
     )
     finding.add_argument("paths", nargs="+", type=Path, help="Python files or folders")

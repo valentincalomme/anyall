@@ -14,7 +14,7 @@ You stay in control: unless you turn on self-tuning, it only suggests a change t
 
 This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md), or see the [measured results](docs/results.md).
 
-To find checks in your own code that may be worth moving, run `python -m predicate_profiler find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
+To find conditions in your own code where the order may matter, run `python -m predicate_profiler find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
 
 ## Work on it
 

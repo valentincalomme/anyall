@@ -1,4 +1,4 @@
-"""Finding checks in existing code, and judging whether they are worth migrating."""
+"""Finding checks in existing code, and judging whether their order may matter."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ MIN_ASSERTS = 3
 
 
 class Verdict(Enum):
-    MEASURE = "worth measuring"
+    LOOK = "worth a look"
     UNCLEAR = "unclear"
     LEAVE = "to leave as they are"
     TEST = "tests with several asserts in a row"
@@ -363,7 +363,7 @@ def judge(
     if slowest is Speed.CHEAP:
         return Verdict.LEAVE, "every check is cheap"
     if eager:
-        verdict = Verdict.MEASURE if slowest is Speed.SLOW else Verdict.UNCLEAR
+        verdict = Verdict.LOOK if slowest is Speed.SLOW else Verdict.UNCLEAR
         return verdict, "the list is built first, so every check always runs"
     if len(speeds) == 1:
         return Verdict.UNCLEAR, "depends on the checks in the list"
@@ -374,7 +374,7 @@ def judge(
         if any(i not in needs[j] for j in range(i + 1, len(speeds)))
     }
     if Speed.SLOW in movable:
-        return Verdict.MEASURE, "a slow check runs before one that could go first"
+        return Verdict.LOOK, "a slow check runs before one that could go first"
     if Speed.UNCLEAR in movable:
         return Verdict.UNCLEAR, "worth it only if one of these takes a millisecond or more"
     if speeds.index(slowest) == len(speeds) - 1:
@@ -515,8 +515,8 @@ HIDDEN = {
 def report(
     findings: Sequence[Finding], unread: dict[Path, str], show: Iterable[Verdict] = ()
 ) -> str:
-    """What was found: always the checks worth measuring, and what `show` adds."""
-    shown = {Verdict.MEASURE, *show}
+    """What was found: always the checks worth a look, and what `show` adds."""
+    shown = {Verdict.LOOK, *show}
     lines = []
     for verdict in Verdict:
         chosen = [finding for finding in findings if finding.verdict is verdict]
@@ -528,6 +528,8 @@ def report(
     for verdict in Verdict:
         option = "" if verdict in shown else f"  (show with {HIDDEN[verdict]})"
         lines.append(f"{count[verdict]:>4} {verdict.value}{option}")
+    if count[Verdict.LOOK]:
+        lines += ["", "Often it is enough to put the faster check first by hand."]
     unseen = Counter(
         name
         for finding in findings

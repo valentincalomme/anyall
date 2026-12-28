@@ -25,15 +25,15 @@ def scan_one(folder: Path, code: str, *slow: str) -> Finding:
 @pytest.mark.parametrize(
     ("condition", "verdict"),
     [
-        ("requests.get(url).ok and url.startswith('https')", Verdict.MEASURE),
+        ("requests.get(url).ok and url.startswith('https')", Verdict.LOOK),
         ("url.startswith('https') and requests.get(url).ok", Verdict.LEAVE),
         ("url.startswith('https') and len(url) < 80", Verdict.LEAVE),
         ("known(url) and allowed(url)", Verdict.UNCLEAR),
         ("url and known(url)", Verdict.LEAVE),
         ("(page := requests.get(url)) and page.ok", Verdict.LEAVE),
         ("requests.get(url).ok and db.save(url)", Verdict.LEAVE),
-        ("not (requests.get(url).ok or url == 'x')", Verdict.MEASURE),
-        ("all([url.startswith('https'), requests.get(url).ok])", Verdict.MEASURE),
+        ("not (requests.get(url).ok or url == 'x')", Verdict.LOOK),
+        ("all([url.startswith('https'), requests.get(url).ok])", Verdict.LOOK),
         ("requests.Request(url) and known(url)", Verdict.UNCLEAR),
     ],
 )
@@ -94,7 +94,7 @@ def test_early_returns(tmp_path: Path) -> None:
         "not stock",
         "is_paid(order)",
     ]
-    assert finding.verdict is Verdict.MEASURE
+    assert finding.verdict is Verdict.LOOK
     assert "has 2 inputs to combine: db, order" in finding.notes
 
 
@@ -111,7 +111,7 @@ def test_filters_in_a_loop(tmp_path: Path) -> None:
         """,
     )
     assert finding.shape == "early `continue`"
-    assert finding.verdict is Verdict.MEASURE
+    assert finding.verdict is Verdict.LOOK
 
 
 def test_later_checks_that_need_the_loaded_row(tmp_path: Path) -> None:
@@ -144,7 +144,7 @@ def test_looks_inside_functions_in_other_files(tmp_path: Path) -> None:
     )
     findings, _ = find([tmp_path])
     (finding,) = findings
-    assert finding.verdict is Verdict.MEASURE
+    assert finding.verdict is Verdict.LOOK
     assert finding.parts[0].guess.reason == "network, httpx.get, in load (stock.py:6)"
 
 
@@ -173,20 +173,20 @@ def test_methods_recursion_and_caches(tmp_path: Path) -> None:
         """,
     )
     verdicts = {finding.where: finding.verdict for finding in findings}
-    assert verdicts["Shop.can_sell"] is Verdict.MEASURE
+    assert verdicts["Shop.can_sell"] is Verdict.LOOK
     assert verdicts["top of the file"] is Verdict.UNCLEAR
 
 
 def test_name_a_slow_function(tmp_path: Path) -> None:
     code = "if in_stock(order) and order.paid: pass"
     assert scan_one(tmp_path, code).verdict is Verdict.UNCLEAR
-    assert scan_one(tmp_path, code, "in_stock").verdict is Verdict.MEASURE
+    assert scan_one(tmp_path, code, "in_stock").verdict is Verdict.LOOK
 
 
 def test_await_is_slow_and_noted(tmp_path: Path) -> None:
     code = "async def f(x):\n    if await allowed(x) and x.active:\n        pass"
     finding = scan_one(tmp_path, code)
-    assert finding.verdict is Verdict.MEASURE
+    assert finding.verdict is Verdict.LOOK
     assert "uses await, so it needs `async_checks`" in finding.notes
 
 

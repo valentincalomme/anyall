@@ -53,6 +53,19 @@ def test_move_early_returns_into_checks() -> None:
     # --8<-- [end:same]
 
 
+def test_a_better_order_by_hand() -> None:
+    # --8<-- [start:by-hand]
+    def can_ship_before(order: dict[str, Any]) -> bool:
+        return address_exists(order) and bool(order["paid"])  # always calls a service
+
+    def can_ship_after(order: dict[str, Any]) -> bool:
+        return bool(order["paid"]) and address_exists(order)  # only for paid orders
+
+    # --8<-- [end:by-hand]
+    for order in ({"postcode": p, "paid": paid} for p in (0, 1) for paid in (True, False)):
+        assert can_ship_before(order) == can_ship_after(order)
+
+
 def test_do_not_build_a_list_first() -> None:
     from predicate_profiler import checks
 

@@ -5,11 +5,12 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from time import perf_counter
 from typing import Any
 
 from predicate_profiler._checks import Group, dependencies_of, name_of
+from predicate_profiler._data import Data, Status
 from predicate_profiler._report import duration, table
 from predicate_profiler._results import Checks, Decide, decisive_result
 
@@ -69,6 +70,17 @@ class Relation:
         )
 
 
+@dataclass(frozen=True)
+class Outcome:
+    """Sample inputs on which every check did the same."""
+
+    results: tuple[Status, ...]
+    """What each check did, in the written order."""
+    inputs: int
+    seconds: tuple[float, ...]
+    """Total time of each check on these inputs, in the written order."""
+
+
 class Recording:
     """The result and duration of every check on every sample input.
 
@@ -125,6 +137,52 @@ class Recording:
             )
             for i, predicate in enumerate(self.group.checks)
         ]
+
+    def outcomes(self) -> list[Outcome]:
+        """Every combination of results that was seen, most common first."""
+        decided: Status = "passed" if self.group.decisive else "failed"
+        undecided: Status = "failed" if self.group.decisive else "passed"
+        status: dict[int, Status] = {
+            UNDECIDED: undecided,
+            DECIDED: decided,
+            RAISED: "error",
+            SKIPPED: "not_run",
+        }
+        return [
+            Outcome(tuple(status[r] for r in results), count, tuple(self.patterns[results]))
+            for results, count in sorted(self.counts.items(), key=lambda c: (-c[1], c[0]))
+        ]
+
+    def as_data(self) -> dict[str, Any]:
+        """The statistics that a profile and self-tuning have in common."""
+        outcomes = self.outcomes()
+
+        def count(i: int, status: Status) -> int:
+            return sum(o.inputs for o in outcomes if o.results[i] == status)
+
+        return {
+            "checks": [
+                {
+                    "name": s.name,
+                    "runs": s.runs,
+                    "passed": count(i, "passed"),
+                    "failed": count(i, "failed"),
+                    "errors": count(i, "error"),
+                    "total_seconds": s.seconds,
+                    "mean_seconds": s.mean,
+                    "seconds_per_settled_input": s.rank if s.decided else None,
+                }
+                for i, s in enumerate(self.stats())
+            ],
+            "relations": [asdict(relation) for relation in self.relations()],
+            "outcomes": [
+                {"results": list(o.results), "inputs": o.inputs, "seconds": list(o.seconds)}
+                for o in outcomes
+            ],
+        }
+
+    def names(self, order: Iterable[int]) -> list[str]:
+        return [name_of(self.group.checks[i]) for i in order]
 
     def relations(self, *, min_inputs: int = 30, min_change: float = 0.1) -> list[Relation]:
         """Pairs of checks whose results depend on each other, strongest first."""
@@ -238,8 +296,10 @@ def _greedy(size: int, step: Step) -> tuple[int, ...] | None:
 
 
 @dataclass(frozen=True)
-class Profile:
+class Profile(Data):
     """A suggested order for checks, with the numbers behind it."""
+
+    kind = "profile"
 
     recording: Recording
     order: tuple[int, ...]
@@ -270,10 +330,29 @@ class Profile:
         return self.recording.relations()
 
     @property
+    def outcomes(self) -> list[Outcome]:
+        """Every combination of results that was seen, most common first."""
+        return self.recording.outcomes()
+
+    @property
     def best(self) -> Checks:
         """The same checks in the suggested order."""
         group = self.recording.group
         return Checks([group.checks[i] for i in self.order], group.__name__)
+
+    def _content(self) -> dict[str, Any]:
+        recording = self.recording
+        return {
+            "name": recording.group.__name__,
+            "decide": "any" if recording.group.decisive else "all",
+            "samples": recording.samples,
+            "current_order": recording.names(range(len(self.order))),
+            "best_order": recording.names(self.order),
+            "current_seconds": self.current_seconds,
+            "best_seconds": self.best_seconds,
+            "saving": self.saving,
+            **recording.as_data(),
+        }
 
     def __str__(self) -> str:
         return _report(self)
@@ -321,8 +400,10 @@ def shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
 
 
 @dataclass(frozen=True)
-class Comparison:
+class Comparison(Data):
     """Measured mean seconds per input for two versions of the same checks."""
+
+    kind = "comparison"
 
     current_seconds: float
     other_seconds: float
@@ -331,6 +412,9 @@ class Comparison:
     def saving(self) -> float:
         """Share of the current time that the other version avoids. Negative if slower."""
         return 1 - self.other_seconds / self.current_seconds if self.current_seconds else 0.0
+
+    def _content(self) -> dict[str, Any]:
+        return {**asdict(self), "saving": self.saving}
 
     def __str__(self) -> str:
         change = f"{abs(self.saving):.0%} {'less' if self.saving >= 0 else 'more'} time"

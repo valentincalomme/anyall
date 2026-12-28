@@ -10,6 +10,7 @@ from time import perf_counter
 from typing import Any, Literal
 
 from predicate_profiler._checks import Group, cost_of, name_of
+from predicate_profiler._data import Data, plain
 from predicate_profiler._formula import Formula, Known, learn, names
 from predicate_profiler._report import duration, table
 from predicate_profiler._results import Checks, Decide, Results, describe_part
@@ -278,8 +279,10 @@ def _usage(formula: Formula, tree: Tree, rows: Sequence[Row]) -> Usage:
 
 
 @dataclass(frozen=True)
-class Plan:
+class Plan(Data):
     """Which check to run next, given the results so far. Use it like the checks."""
+
+    kind = "plan"
 
     group: Group
     formula: Formula
@@ -350,6 +353,45 @@ class Plan:
                 if part.value(after) is not None:
                     lines.append(f"{pad}    yield {part.value(after)}")
                 self._write(rest, after, depth + 1, measured, lines)
+
+    def _content(self) -> dict[str, Any]:
+        def usage(of: Usage) -> dict[str, Any]:
+            return {"seconds": of.seconds, "cost": of.cost, "runs": list(of.runs)}
+
+        return {
+            "name": self.__name__,
+            "decide": "any" if self.group.decisive else "all",
+            "minimise": self.minimise,
+            "samples": self.samples,
+            "saving": self.saving,
+            "checks": names(self.formula),
+            "current": usage(self.current),
+            "expected": usage(self.expected),
+            "steps": self._steps(self.tree),
+            "source": self.source,
+        }
+
+    def _steps(self, tree: Tree) -> dict[str, Any]:
+        if isinstance(tree, Ask):
+            return {
+                "step": "check",
+                "check": names(self.formula)[tree.check],
+                "position": tree.check,
+                "passed": self._steps(tree.passed),
+                "failed": self._steps(tree.failed),
+            }
+        if isinstance(tree, Split):
+            return {
+                "step": "split",
+                "property": tree.test.name,
+                "operator": "<" if tree.test.is_threshold else "==",
+                "value": plain(tree.test.against),
+                "yes": self._steps(tree.yes),
+                "no": self._steps(tree.no),
+            }
+        if isinstance(tree, Unseen):
+            return {"step": "written_order"}
+        return {"step": "answer", "answer": tree}
 
     def __str__(self) -> str:
         rows = [("mean per input", "current", "planned")]

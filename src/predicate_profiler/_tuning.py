@@ -12,6 +12,7 @@ from time import monotonic, perf_counter
 from typing import Any, Literal
 
 from predicate_profiler._checks import cost_of
+from predicate_profiler._data import Data
 from predicate_profiler._formula import Node
 from predicate_profiler._profile import (
     DECIDED,
@@ -42,16 +43,19 @@ MAX_EXACT_CHECKS = 7
 
 @dataclass(frozen=True)
 class Observation:
-    """The result and the time or cost of every check on one explored input."""
+    """The result, time and cost of every check on one explored input."""
 
     at: float
     results: tuple[int, ...]
-    spent: tuple[float, ...]
+    seconds: tuple[float, ...]
+    costs: tuple[float, ...]
 
 
 @dataclass(frozen=True)
-class TuningInfo:
+class TuningInfo(Data):
     """What self-tuning has done so far. Print it for a summary."""
+
+    kind = "tuning"
 
     inputs: int
     explored: int
@@ -64,9 +68,38 @@ class TuningInfo:
     profile: Profile
     """The statistics that are kept now, with the order in use."""
     minimise: Literal["time", "cost"]
+    written_cost: float
+    """Mean cost per input in the written order."""
+    cost: float
+    """Mean cost per input in the order in use."""
+
+    def _content(self) -> dict[str, Any]:
+        profile, recording = self.profile, self.profile.recording
+        return {
+            "name": recording.group.__name__,
+            "decide": "any" if recording.group.decisive else "all",
+            "minimise": self.minimise,
+            "inputs": self.inputs,
+            "explored": self.explored,
+            "changes": self.changes,
+            "explore_rate": self.explore_rate,
+            "extra": self.extra,
+            "samples": recording.samples,
+            "written_order": recording.names(range(len(profile.order))),
+            "order": recording.names(profile.order),
+            "written_seconds": profile.current_seconds,
+            "seconds": profile.best_seconds,
+            "written_cost": self.written_cost,
+            "cost": self.cost,
+            **recording.as_data(),
+        }
 
     def __str__(self) -> str:
         profile = self.profile
+        if self.minimise == "time":
+            written, in_use = profile.current_seconds, profile.best_seconds
+        else:
+            written, in_use = self.written_cost, self.cost
 
         def amount(value: float) -> str:
             return duration(value) if self.minimise == "time" else f"cost {value:.4g}"
@@ -75,8 +108,8 @@ class TuningInfo:
             [
                 f"{self.inputs:,} inputs, {self.explored:,} explored "
                 f"(now {self.explore_rate:.1%}, adding {self.extra:.1%})",
-                f"written order  {amount(profile.current_seconds)}",
-                f"order in use   {amount(profile.best_seconds)}  "
+                f"written order  {amount(written)}",
+                f"order in use   {amount(in_use)}  "
                 f"({self.changes} changes, {profile.recording.samples} explored inputs kept)",
                 "",
                 f"in use: {profile.best!r}",
@@ -134,10 +167,11 @@ class TunedResults(Results):
         """Run every check, in random order, and hand the observation to the tuner."""
         tuned, parts = self._tuned, self._formula.root.parts
         results = [SKIPPED] * len(parts)
-        spent = [0.0] * len(parts)
+        seconds = [0.0] * len(parts)
+        costs = [0.0] * len(parts)
         for p in shuffled(tuned.needs, tuned.random):
             if all(results[q] == UNDECIDED for q in tuned.needs[p]):
-                results[p], spent[p] = self._observe(parts[p])
+                results[p], seconds[p], costs[p] = self._observe(parts[p])
         self._errors = dict(sorted(self._errors.items()))
         for p in self._order:
             if results[p] == RAISED:
@@ -146,11 +180,10 @@ class TunedResults(Results):
                 break
             if results[p] != SKIPPED:
                 self._values.append((results[p] == DECIDED) is tuned.decisive)
-        tuned.learn(Observation(monotonic(), tuple(results), tuple(spent)))
+        tuned.learn(Observation(monotonic(), tuple(results), tuple(seconds), tuple(costs)))
 
-    def _observe(self, part: Node) -> tuple[int, float]:
-        spent = 0.0
-        by_time = self._tuned.minimise == "time"
+    def _observe(self, part: Node) -> tuple[int, float, float]:
+        seconds = cost = 0.0
         while (value := part.value(self._known)) is None:
             i = next(i for i in part.open_checks(self._known) if self._can_run(i))
             predicate = self._formula.checks[i]
@@ -159,10 +192,11 @@ class TunedResults(Results):
                 self._known[i] = bool(predicate(self._item))
             except Exception as error:
                 self._errors[i] = error
-            spent += perf_counter() - start if by_time else cost_of(predicate)
+            seconds += perf_counter() - start
+            cost += cost_of(predicate)
             if i in self._errors:
-                return RAISED, spent
-        return (DECIDED if value is self._tuned.decisive else UNDECIDED), spent
+                return RAISED, seconds, cost
+        return (DECIDED if value is self._tuned.decisive else UNDECIDED), seconds, cost
 
 
 class TunedChecks:
@@ -225,14 +259,17 @@ class TunedChecks:
         """What it has done so far, and the statistics it keeps now."""
         with self._lock:
             self._drop_expired()
+            costs = self._recording("cost")
             return TuningInfo(
                 inputs=self._inputs,
                 explored=self._explored,
                 changes=self._changes,
                 explore_rate=self._rate,
                 extra=self._rate * self._extra,
-                profile=Profile(self._recording(), self.order),
+                profile=Profile(self._recording("time"), self.order),
                 minimise=self.minimise,
+                written_cost=costs.mean_seconds(range(len(self.order))),
+                cost=costs.mean_seconds(self.order),
             )
 
     def learn(self, observation: Observation) -> None:
@@ -253,14 +290,18 @@ class TunedChecks:
             while self._observed and self._observed[0].at < oldest:
                 self._observed.popleft()
 
-    def _recording(self) -> Recording:
+    def _recording(self, what: Literal["time", "cost"]) -> Recording:
+        """What was observed, with either the seconds or the costs of the checks."""
         recording = Recording(self._group)
-        for observation in self._observed:
-            recording.add(observation.results, observation.spent)
+        for o in self._observed:
+            recording.add(o.results, o.seconds if what == "time" else o.costs)
         return recording
 
+    def _spent(self, observation: Observation) -> tuple[float, ...]:
+        return observation.seconds if self.minimise == "time" else observation.costs
+
     def _choose_order(self) -> None:
-        recording = self._recording()
+        recording = self._recording(self.minimise)
         order = recording.best_order(max_exact=MAX_EXACT_CHECKS)
         now, then = recording.total_seconds(self.order), recording.total_seconds(order)
         if then < now * (1 - self._min_gain) or recording.raises_more(self.order):
@@ -271,7 +312,7 @@ class TunedChecks:
     def _limit_exploring(self) -> None:
         """Explore as often as the allowed extra time or cost permits."""
         usual = sum(self._spent_without_exploring(o) for o in self._observed)
-        extra = sum(sum(o.spent) for o in self._observed) - usual
+        extra = sum(sum(self._spent(o)) for o in self._observed) - usual
         if self.minimise == "time":
             extra += len(self._observed) * self._learning / self._explored
         self._extra = extra / usual if usual else 0.0
@@ -279,9 +320,9 @@ class TunedChecks:
         self._rate = min(allowed, MAX_RATE) if self._explore else 0.0
 
     def _spent_without_exploring(self, observation: Observation) -> float:
-        spent = 0.0
+        spent, each = 0.0, self._spent(observation)
         for p in self.order:
-            spent += observation.spent[p]
+            spent += each[p]
             if observation.results[p] != UNDECIDED:
                 break
         return spent

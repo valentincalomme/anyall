@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stability](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md).
+What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md).
 
 ## Unreleased
 

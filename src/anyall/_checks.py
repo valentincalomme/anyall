@@ -33,7 +33,8 @@ def check(
     `after` names the checks that must have passed before this one may run.
 
     `cost` is what one call costs, in any unit you like, such as the price of an
-    API call. Plans can minimise it instead of time.
+    API call. Plans can minimise it instead of time. `cost` is experimental, and
+    can change in any release.
     """
     dependencies = (after,) if callable(after) else tuple(after)
 

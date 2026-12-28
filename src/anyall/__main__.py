@@ -16,7 +16,8 @@ def make_parser() -> argparse.ArgumentParser:
         "find",
         help="find conditions where the order of the checks may matter",
         description="Find conditions where the order of the checks may matter. "
-        "The code is only read, never run, so the speeds are guesses.",
+        "The code is only read, never run, so the speeds are guesses. "
+        "Experimental: this command can change in any release.",
     )
     finding.add_argument("paths", nargs="+", type=Path, help="Python files or folders")
     finding.add_argument(

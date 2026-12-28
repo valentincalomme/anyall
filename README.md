@@ -24,7 +24,7 @@ This was built to see if it could be built, and to learn about measuring and imp
 
 The order of checks is usually far down the list of things to optimise. First ask whether you need the check at all, and whether the check itself can be faster. In the [measurements](https://github.com/valentincalomme/anyall/blob/main/docs/results.md), another order sometimes saved a lot and often saved nothing. The package also adds a few microseconds per input, so very quick checks get slower.
 
-This is a prototype, so names of functions can still change. Start with [Getting started](https://github.com/valentincalomme/anyall/blob/main/docs/start.md), or go through the [tutorial](https://github.com/valentincalomme/anyall/blob/main/docs/tutorial.md).
+Plans, self-tuning and the command below are experimental and can change in any release. The rest is meant to stay as it is. [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md) explains the difference. Start with [Getting started](https://github.com/valentincalomme/anyall/blob/main/docs/start.md), or go through the [tutorial](https://github.com/valentincalomme/anyall/blob/main/docs/tutorial.md).
 
 To find conditions in your own code where the order may matter, run `python -m anyall find src`. It only reads the code. [docs/migrate.md](https://github.com/valentincalomme/anyall/blob/main/docs/migrate.md) explains the rest.
 

@@ -100,3 +100,13 @@ def test_results_are_not_an_answer_by_themselves() -> None:
         bool(number_checks(1))
     with pytest.raises(TypeError, match=r"all\(\) or any\(\)"):
         bool(number_checks(1).explain())
+
+
+def test_explaining_an_error_that_does_not_matter_keeps_the_answer() -> None:
+    def broken(_: object) -> bool:
+        raise ValueError
+
+    results = checks(some(is_even, broken))(2)
+    assert all(results)
+    assert "error" in str(results.explain())
+    assert all(results)

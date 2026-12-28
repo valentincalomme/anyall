@@ -54,7 +54,10 @@ class Observation:
 
 @dataclass(frozen=True)
 class TuningInfo(Data):
-    """What self-tuning has done so far. Print it for a summary."""
+    """What self-tuning has done so far. Print it for a summary.
+
+    Experimental: this can change in any release.
+    """
 
     kind = "tuning"
 
@@ -199,7 +202,10 @@ class TunedResults(Results):
 
 
 class TunedChecks:
-    """Checks that change their own order. Call it with an input, like `Checks`."""
+    """Checks that change their own order. Call it with an input, like `Checks`.
+
+    Experimental: this can change in any release.
+    """
 
     def __init__(
         self,
@@ -348,6 +354,8 @@ def tune(
     minimise: Literal["time", "cost"] = "time",
 ) -> TunedChecks:
     """Let checks measure themselves in use, and change their own order.
+
+    Experimental: this can change in any release.
 
     Most inputs run as usual and are not measured. A few are explored: every
     check runs, in random order, so that later checks are observed too.

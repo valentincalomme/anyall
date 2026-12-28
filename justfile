@@ -25,7 +25,7 @@ test *args:
 
 # Test against the oldest dependency versions that pyproject.toml allows.
 test-oldest:
-    uv run --isolated --no-project --with . --with 'pytest>=8.3' --with 'hypothesis>=6.100' --resolution lowest-direct pytest
+    uv run --isolated --no-project --with-editable . --with 'pytest>=8.3' --with 'hypothesis>=6.100' --resolution lowest-direct pytest
 
 docs:
     uv run zensical build --clean --strict

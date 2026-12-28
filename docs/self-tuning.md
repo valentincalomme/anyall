@@ -1,5 +1,8 @@
 # Self-tuning
 
+!!! warning "Experimental"
+    `tune` can change in any release. See [Stable and experimental](stability.md).
+
 A good order can go out of date. A lookup slows down as its table fills and speeds up again once it has an index. A changed regex takes longer. Other inputs start to come in.
 
 `tune` keeps measuring while your code runs, and changes the order when another one is clearly faster. It is an option: `checks` always keeps the order you wrote.

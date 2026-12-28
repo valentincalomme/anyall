@@ -18,6 +18,7 @@ nav = [
     { "Use results as data" = "data.md" },
   ] },
   { "Reference" = "reference.md" },
+  { "Stable and experimental" = "stability.md" },
   { "Background" = [
     { "How it works" = "how-it-works.md" },
     { "Results" = "results.md" },

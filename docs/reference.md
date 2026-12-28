@@ -9,7 +9,7 @@ These words have the same meaning everywhere:
 - **`samples`** is a list, or another iterable, of inputs that look like those in production.
 - **Times** are in seconds. **Shares**, such as `saving` and `gain`, are from 0 to 1.
 
-Attributes that are not on this page are internal and can change without notice.
+Names marked *Experimental* can change in any release, and the others keep working. [Stable and experimental](stability.md) explains the difference. Attributes that are not on this page are internal and can change without notice.
 
 ## Define checks
 
@@ -76,7 +76,7 @@ Adds details to a function. The function itself does not change. Checks that nee
 | Argument | Meaning |
 | --- | --- |
 | `after` | one check, or several, that must have passed before this one may run |
-| `cost` | what one call costs, in any unit, for plans that minimise cost |
+| `cost` | what one call costs, in any unit, for plans that minimise cost. *[Experimental](stability.md)* |
 
 ### `some`
 
@@ -190,6 +190,8 @@ Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two i
 
 ### `plan`
 
+*[Experimental](stability.md).*
+
 `plan(decide, checks, samples, split=None, minimise="time", splits=2, smallest=30, gain=0.05)`
 
 Finds which check to run next, given the results so far. Runs every check on every sample. Half of the samples make the plan, and the other half judge it.
@@ -205,6 +207,8 @@ Finds which check to run next, given the results so far. Runs every check on eve
 Returns a [`Plan`](#plan_2). Raises `ValueError` with fewer than two samples, or if there are too many combinations to search.
 
 ### `Plan`
+
+*[Experimental](stability.md).*
 
 Call it with an input to get [`Results`](#results), like `Checks`. Print it for the report.
 
@@ -223,6 +227,8 @@ Call it with an input to get [`Results`](#results), like `Checks`. Print it for 
 
 ### `Usage`
 
+*[Experimental](stability.md).*
+
 Means per input.
 
 | Attribute | Meaning |
@@ -234,6 +240,8 @@ Means per input.
 ## Self-tune
 
 ### `tune`
+
+*[Experimental](stability.md).*
 
 `tune(decide, checks, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
 
@@ -251,6 +259,8 @@ Returns [`TunedChecks`](#tunedchecks). Raises `ValueError` if an argument is out
 
 ### `TunedChecks`
 
+*[Experimental](stability.md).*
+
 Call it with an input to get [`Results`](#results), like `Checks`. Create it once and keep it, because it holds the statistics. It can be used from several threads.
 
 | Method | Meaning |
@@ -259,6 +269,8 @@ Call it with an input to get [`Results`](#results), like `Checks`. Create it onc
 | `reset()` | forgets everything and goes back to the written order |
 
 ### `TuningInfo`
+
+*[Experimental](stability.md).*
 
 Print it for a summary.
 
@@ -327,6 +339,8 @@ Like `any`. Stops at the first check that passes and cancels those still running
 
 ### `aio.plan`
 
+*[Experimental](stability.md).*
+
 `await aio.plan(decide, checks, samples, calls=None, cost=None, parallel=None, clients=1, trials=5, gain=0.05)`
 
 Finds the fastest way to run the checks within the limits. `decide` is the builtin `all` or `any`.
@@ -343,6 +357,8 @@ Finds the fastest way to run the checks within the limits. `decide` is the built
 Returns an [`aio.Plan`](#aioplan_1). Raises `ValueError` with fewer than two samples, with more than seven checks, or if nothing fits the limits.
 
 ### `aio.Plan`
+
+*[Experimental](stability.md).*
 
 Print it for the report.
 
@@ -362,6 +378,8 @@ Print it for the report.
 
 ### `aio.Option`
 
+*[Experimental](stability.md).*
+
 One way to run the checks, with means per input.
 
 | Attribute | Meaning |
@@ -380,6 +398,8 @@ One way to run the checks, with means per input.
 Times two `aio.Checks`, with `clients` inputs at a time. Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two inputs. A check that raises an error is timed like any other.
 
 ## Command line
+
+*[Experimental](stability.md).*
 
 `python -m anyall find PATH...` lists conditions in your code where the order may matter. It reads the code and never runs it. The options are explained in [Move to checks](migrate.md#find-conditions-to-look-at).
 

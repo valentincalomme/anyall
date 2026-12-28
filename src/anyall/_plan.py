@@ -34,7 +34,10 @@ class Row:
 
 @dataclass(frozen=True)
 class Usage:
-    """Mean time, cost and number of runs of each check, per input."""
+    """Mean time, cost and number of runs of each check, per input.
+
+    Experimental: this can change in any release.
+    """
 
     seconds: float
     cost: float
@@ -281,7 +284,10 @@ def _usage(formula: Formula, tree: Tree, rows: Sequence[Row]) -> Usage:
 
 @dataclass(frozen=True)
 class Plan(Data):
-    """Which check to run next, given the results so far. Use it like the checks."""
+    """Which check to run next, given the results so far. Use it like the checks.
+
+    Experimental: this can change in any release.
+    """
 
     kind = "plan"
 
@@ -426,6 +432,8 @@ def plan(
     gain: float = 0.05,
 ) -> Plan:
     """Measure the checks on sample inputs and find the best check to run at each point.
+
+    Experimental: this can change in any release.
 
     `decide` is `all` or `any`, whichever you pass the results to.
 

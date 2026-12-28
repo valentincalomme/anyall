@@ -36,7 +36,10 @@ class Row:
 
 @dataclass(frozen=True)
 class Option:
-    """One way to run the checks, with its means per input."""
+    """One way to run the checks, with its means per input.
+
+    Experimental: this can change in any release.
+    """
 
     checks: Checks
     predicted: float
@@ -65,7 +68,10 @@ class Option:
 
 @dataclass(frozen=True)
 class Plan(Data):
-    """The fastest way to run the checks within the limits, and the alternatives."""
+    """The fastest way to run the checks within the limits, and the alternatives.
+
+    Experimental: this can change in any release.
+    """
 
     kind = "aio.plan"
 
@@ -143,6 +149,8 @@ async def plan(
     gain: float = 0.05,
 ) -> Plan:
     """Measure the checks and find the fastest way to run them within your limits.
+
+    Experimental: this can change in any release.
 
     Running checks together saves waiting, but starts calls that turn out not to
     be needed. `calls` and `cost` limit the mean number of calls and the

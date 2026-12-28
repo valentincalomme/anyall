@@ -30,6 +30,9 @@ The iterable adds about 4 µs per input with three checks. To win that back, a c
 
 ## Find conditions to look at
 
+!!! warning "Experimental"
+    This command and its output can change in any release. See [Stable and experimental](stability.md).
+
 This command reads your code and lists places with several checks. A place in the list is a reason to look, not a reason to move it. It never runs or imports the code.
 
 ```bash

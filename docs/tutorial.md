@@ -118,7 +118,7 @@ Some checks cost more than time. Say what one call costs with `cost`, in any uni
 
 `some` combines two checks into one that passes if at least one of them does. There is also `every`.
 
-A [plan](plans.md) can use what it already knows to decide what to run next. Ask for the lowest cost:
+A [plan](plans.md), which is still [experimental](stability.md), can use what it already knows to decide what to run next. Ask for the lowest cost:
 
 ```python
 --8<-- "tests/usage/test_tutorial.py:plan"
@@ -154,7 +154,7 @@ The plan first finds out if the order can be paid. The expensive screening then 
 
 ## 8. Let the order follow changes
 
-The best order today may not be the best one next year, when the tables are larger or the prices are different. [Self-tuning](self-tuning.md) keeps measuring while your code runs:
+The best order today may not be the best one next year, when the tables are larger or the prices are different. [Self-tuning](self-tuning.md), also experimental, keeps measuring while your code runs:
 
 ```python
 --8<-- "tests/usage/test_tutorial.py:tune"

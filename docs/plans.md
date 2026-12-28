@@ -1,5 +1,8 @@
 # Plan paid and slow checks
 
+!!! warning "Experimental"
+    `plan` and the `cost` of a check can change in any release. See [Stable and experimental](stability.md).
+
 A single order treats every input the same. In a plan, the next check depends on the results so far and, where that pays off, on a property of the input such as its length. Use one when checks call a language model, an API or a database.
 
 ```python

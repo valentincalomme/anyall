@@ -1,8 +1,10 @@
 import random
+import time
 from itertools import product
 from typing import Any
 
 import pytest
+from clock import Clock
 
 from anyall import check, checks, some, tune
 
@@ -55,7 +57,8 @@ def test_finds_the_cheaper_order_and_follows_a_change() -> None:
 
 def test_can_minimise_time() -> None:
     def slow(x: int) -> bool:
-        return sum(range(20_000)) > 0
+        time.sleep(0.001)
+        return True
 
     def quick(x: int) -> bool:
         return x % 2 == 0
@@ -159,15 +162,13 @@ def test_exploring_stays_within_its_limit(explore: float) -> None:
     assert tuned.info().extra == pytest.approx(explore, rel=0.05)
 
 
-def test_statistics_expire(monkeypatch: pytest.MonkeyPatch) -> None:
-    now = 0.0
-    monkeypatch.setattr("anyall._tuning.monotonic", lambda: now)
+def test_statistics_expire(clock: Clock) -> None:
     tuned = tune(all, checks(fake("a", 1), fake("b", 1)), ttl=60)
     tuned._rate = 1.0
     all(tuned({"a": True, "b": True}))
-    now = 59
+    clock.sleep(59)
     assert tuned.info().profile.recording.samples == 1
-    now = 61
+    clock.sleep(2)
     assert tuned.info().profile.recording.samples == 0
 
 

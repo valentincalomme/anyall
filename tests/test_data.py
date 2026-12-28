@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from typing import Any
 
 import pytest
@@ -28,6 +29,7 @@ def known(user: dict[str, Any]) -> bool:
 
 @check(cost=5)
 def active(user: dict[str, Any]) -> bool:
+    time.sleep(0.1)
     return bool(user["n"] % 2)
 
 
@@ -152,5 +154,5 @@ def test_values_of_properties_become_plain(value: Any, expected: Any) -> None:
 def test_tuning_keeps_time_and_cost_apart() -> None:
     data = tuned("cost").dict()
     assert data["before"]["cost"] >= 5
-    assert 0 < data["before"]["seconds"] < 1
-    assert data["checks"][0]["mean"] < 1
+    assert data["before"]["seconds"] == pytest.approx(0.1)
+    assert data["checks"][0]["mean"] == pytest.approx(0.1)

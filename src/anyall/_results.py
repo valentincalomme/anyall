@@ -111,6 +111,8 @@ class Results:
         self._item = item
         self._known: list[bool | None] = [None] * len(formula.checks)
         self._errors: dict[int, Exception] = {}
+        self._harmless: set[int] = set()
+        """Errors that only `explain` ran into, in a group that already had its result."""
         self._values: list[bool] = []
         self._properties: dict[str, Any] = {}
 
@@ -119,8 +121,9 @@ class Results:
         while position < len(self._values) or self._settle_next():
             yield self._values[position]
             position += 1
-        for error in self._errors.values():
-            raise error  # its result is missing, so the answer would be a guess
+        for i, error in self._errors.items():
+            if i not in self._harmless:
+                raise error  # its result is missing, so the answer would be a guess
 
     def __bool__(self) -> NoReturn:
         raise TypeError("pass the results to all() or any() to get one answer")
@@ -136,6 +139,8 @@ class Results:
                 self._run(i)
             except Exception as error:
                 self._errors[i] = error
+                if self._formula.top_part[i].value(self._known) is not None:
+                    self._harmless.add(i)
         return self._describe()
 
     def __repr__(self) -> str:

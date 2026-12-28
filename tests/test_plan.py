@@ -182,3 +182,13 @@ def test_a_plan_made_for_all_still_answers_any() -> None:
     made = plan(all, group, make_items(0, 200), minimise="cost")
     for item in make_items(9, 200):
         assert any(made(item)) == any(group(item))
+
+
+def test_a_cheap_check_that_can_raise_stays_behind_its_guard() -> None:
+    present, positive = fake("present", 5.0), fake("positive", 1.0)
+    items: list[Item] = [
+        {"present": n % 3 != 0, "positive": n % 2 == 0 if n % 3 else None, "ran": []}
+        for n in range(300)
+    ]
+    made = plan(all, checks(present, positive, name="guarded"), items, minimise="cost")
+    assert made.source.index("present") < made.source.index("positive")

@@ -3,20 +3,30 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import Any, TypeVar, overload
+from typing import TYPE_CHECKING, Any, TypeVar, overload
+
+if TYPE_CHECKING:
+    from predicate_profiler._explain import Explanation
 
 Predicate = Callable[[Any], Any]
 F = TypeVar("F", bound=Predicate)
 
 _AFTER = "__check_after__"
+_COST = "__check_cost__"
 
 
 @overload
 def check(func: F, /) -> F: ...
 @overload
-def check(*, after: Predicate | Iterable[Predicate] = ()) -> Callable[[F], F]: ...
 def check(
-    func: F | None = None, /, *, after: Predicate | Iterable[Predicate] = ()
+    *, after: Predicate | Iterable[Predicate] = (), cost: float = 0.0
+) -> Callable[[F], F]: ...
+def check(
+    func: F | None = None,
+    /,
+    *,
+    after: Predicate | Iterable[Predicate] = (),
+    cost: float = 0.0,
 ) -> F | Callable[[F], F]:
     """Mark a function as a check, optionally one that relies on other checks.
 
@@ -25,11 +35,15 @@ def check(
     `after` names the checks that must have run, without deciding the outcome,
     before this one may run. In an `all_of` that means they passed; in an
     `any_of` it means they did not.
+
+    `cost` is what one call costs, in any unit you like, such as the price of an
+    API call. Plans can minimise it instead of time.
     """
     dependencies = (after,) if callable(after) else tuple(after)
 
     def mark(function: F) -> F:
         setattr(function, _AFTER, dependencies)
+        setattr(function, _COST, cost)
         return function
 
     return mark if func is None else mark(func)
@@ -37,6 +51,10 @@ def check(
 
 def name_of(predicate: Predicate) -> str:
     return getattr(predicate, "__name__", None) or repr(predicate)
+
+
+def cost_of(predicate: Predicate) -> float:
+    return float(getattr(predicate, _COST, 0.0))
 
 
 def dependencies_of(predicate: Predicate) -> set[Predicate]:
@@ -79,8 +97,15 @@ class Group:
                 return decisive
         return not decisive
 
+    def explain(self, item: Any) -> Explanation:
+        """Run every check on one input and show which passed and which failed."""
+        from predicate_profiler._explain import explain
+
+        return explain(self, item)
+
     def __repr__(self) -> str:
-        return f"{self.kind}({', '.join(name_of(p) for p in self.checks)})"
+        parts = [repr(p) if isinstance(p, Group) else name_of(p) for p in self.checks]
+        return f"{self.kind}({', '.join(parts)})"
 
 
 def all_of(*checks: Predicate, name: str | None = None) -> Group:

@@ -34,6 +34,11 @@ def test_validate_an_order() -> None:
     # --8<-- [end:profile]
     assert result.best.checks == (has_lines, in_stock, address_valid)
 
+    # --8<-- [start:relations]
+    for relation in result.relations:
+        print(relation.check, relation.given, relation.fail_rate)
+    # --8<-- [end:relations]
+
     fresh_orders = sample_orders
 
     # --8<-- [start:compare]

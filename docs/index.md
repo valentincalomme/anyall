@@ -1,6 +1,13 @@
 # predicate-profiler
 
-`all` and `any` stop at the first check that settles the answer, but they run the checks in the order you wrote them. A slow check that rarely fails can sit in front of a quick one that often does. This package measures your checks on sample inputs and tells you which order is fastest.
+Real code often has to check several things at once: is this order valid, may this reply be sent, is this page worth keeping? `all` and `any` give you one answer, and two problems. They do not say what failed, and they run the checks in the order you wrote them, even when a slow or paid check could have been skipped.
+
+With this package you define your checks once, and then:
+
+- **run** them, with the same answer as `all` and `any`
+- **explain** the answer: every check that failed, not only the first
+- **profile** them: how long each takes, how often it fails, and how the checks relate
+- **plan** them: which check to run next, given what is already known
 
 !!! note "Prototype"
     The name and the API can still change.
@@ -11,6 +18,14 @@ A check is a function that takes one input. `all_of` combines checks like `all`,
 
 ```python
 --8<-- "tests/usage/test_orders.py:define"
+```
+
+## Explain an answer
+
+Normal calls stop as soon as the answer is known. `explain` runs everything.
+
+```python
+--8<-- "tests/usage/test_explaining.py:explain"
 ```
 
 ## Ask for a better order
@@ -37,7 +52,8 @@ suggested: all_of(has_lines, in_stock, address_valid)
 
 The package never changes the order by itself. You copy the suggested line into your code, so the change shows up in review like any other.
 
-- [Profile your checks](guide.md): checks that rely on each other, nesting, and what to watch out for.
-- [How it works](how-it-works.md): how the best order is found.
+- [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
+- [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
+- [How it works](how-it-works.md): how the best order and the best plan are found.
 - [Results](results.md): predicted and measured savings.
 - [Reference](reference.md): all public names.

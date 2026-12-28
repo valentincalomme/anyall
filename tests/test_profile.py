@@ -221,3 +221,24 @@ def test_no_samples() -> None:
     result = profile(all_of(*make_checks(2)), [])
     assert result.saving == 0
     assert "the current one" in str(result)
+
+
+def test_relations_show_how_one_result_predicts_another() -> None:
+    recording = Recording(all_of(*make_checks(2)))
+    for i in range(100):
+        fails = DECIDED if i < 40 else UNDECIDED
+        recording.add([fails, fails], [1.0, 1.0])
+    strongest = recording.relations()[0]
+    assert (strongest.given_passed, strongest.fail_rate) == (False, 1.0)
+    assert strongest.usual_fail_rate == pytest.approx(0.4)
+    assert "fails 100% of the time (40% overall, 40 inputs)" in str(strongest)
+    assert len(recording.relations(min_inputs=50)) == 2
+
+
+def test_independent_checks_have_no_relations() -> None:
+    recording = Recording(all_of(*make_checks(2)))
+    for i in range(400):
+        recording.add(
+            [DECIDED if i % 2 else UNDECIDED, DECIDED if i % 4 < 2 else UNDECIDED], [1, 1]
+        )
+    assert recording.relations() == []

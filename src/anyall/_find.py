@@ -20,6 +20,10 @@ BOOLEAN_NAME = re.compile(r"_*(is|has|have|can|should|must|allows?|matches|valid
 CHANGES_SOMETHING = re.compile(
     r"_*(add|append|charge|clear|delete|insert|pop|publish|remove|save|send|update|write)(_|$)"
 )
+EDITING_METHODS = {
+    *("add", "append", "clear", "discard", "extend", "insert", "pop", "popitem"),
+    *("remove", "reverse", "setdefault", "sort", "update"),
+}
 SKIPPED_FOLDERS = {"node_modules", "site-packages", "__pycache__"}
 MIN_ASSERTS = 3
 
@@ -38,6 +42,8 @@ class Part:
     nodes: tuple[ast.AST, ...]
     """The condition, and any assignment that prepares it."""
     guess: Guess
+    edits: tuple[str, ...] = ()
+    """The functions it calls that edit an argument."""
 
     @property
     def text(self) -> str:
@@ -344,7 +350,12 @@ class Finder:
         if not any(isinstance(n, ast.Call) for part in parts for p in part for n in walk_here(p)):
             return  # only comparisons, so never worth it
         guessed = [
-            Part(tuple(part), self.index.guess(part, self.module, self.owner)) for part in parts
+            Part(
+                tuple(part),
+                self.index.guess(part, self.module, self.owner),
+                self._editing_functions(part),
+            )
+            for part in parts
         ]
         self._add_parts(node, shape, guessed, eager=eager, notes=notes)
 
@@ -372,6 +383,11 @@ class Finder:
             )
         )
 
+    def _editing_functions(self, nodes: Sequence[ast.AST]) -> tuple[str, ...]:
+        calls = [n for node in nodes for n in walk_here(node) if isinstance(n, ast.Call)]
+        functions = [self.index.find_called(n.func, self.module, self.owner) for n in calls]
+        return tuple(dict.fromkeys(f.name for f in functions if f and _edits_argument(f)))
+
     def _notes(self, parts: Sequence[Part]) -> Iterator[Note]:
         for j, part in enumerate(parts):
             if any(_relies_on(part, earlier) for earlier in parts[:j]):
@@ -384,6 +400,8 @@ class Finder:
             yield Note(
                 "may_change_something", f"may change something: {', '.join(sorted(changes))}"
             )
+        if edits := dict.fromkeys(name for part in parts for name in part.edits):
+            yield Note("edits_input", f"edits its input: {', '.join(edits)}")
         if any(isinstance(n, ast.Await) for n in everything):
             yield Note("await", "uses await, so it needs `aio.checks`")
         called = {
@@ -447,10 +465,31 @@ def _needs(parts: Sequence[Part]) -> list[set[int]]:
         direct = {
             i
             for i in range(j)
-            if _relies_on(part, parts[i]) or _changes(part) or _changes(parts[i])
+            if _relies_on(part, parts[i]) or any(_changes(p) or p.edits for p in (part, parts[i]))
         }
         needs.append(direct.union(*(needs[i] for i in direct)))
     return needs
+
+
+def _edits_argument(function: Function) -> bool:
+    """Whether this function changes an object that it was given, as far as it shows."""
+    given = function.args
+    names = {a.arg for a in (*given.posonlyargs, *given.args, *given.kwonlyargs)}
+    names -= {"self", "cls"}
+    nodes = [node for statement in function.body for node in walk_here(statement)]
+    # After `page = dict(page)` the name stands for a copy.
+    names -= {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    for node in nodes:
+        edited: ast.expr | None = None
+        if isinstance(node, ast.Attribute | ast.Subscript) and not isinstance(node.ctx, ast.Load):
+            edited = node.value
+        elif isinstance(node, ast.Call) and _called_name(node) in EDITING_METHODS:
+            edited = node.func.value if isinstance(node.func, ast.Attribute) else None
+        while isinstance(edited, ast.Attribute | ast.Subscript):
+            edited = edited.value
+        if isinstance(edited, ast.Name) and edited.id in names:
+            return True
+    return False
 
 
 def _changes(part: Part) -> set[str]:

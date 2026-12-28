@@ -164,5 +164,5 @@ Collect the checks once and show all of them when the test fails, as in [Show ev
 - **A slow check that already runs last**, unless you want the explanation.
 - **Fallback values**, such as `name = given or default`. They pick a value and are not checks.
 - **Checks that change something**, such as `save()`. Their order is part of what the code does. The report says "may change something".
-- **Checks that edit their input.** The next check then sees something else, so another order can [give another answer](guide.md#checks-that-change-their-input).
+- **Checks that edit their input.** The next check then sees something else, so another order can [give another answer](guide.md#checks-that-change-their-input). The report says "edits its input" if it can see this in your code.
 - **One check over many items**, such as `all(is_valid(item) for item in items)`. The order of the items matters there, not the order of the checks.

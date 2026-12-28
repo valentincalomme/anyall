@@ -269,6 +269,15 @@ class Index:
                 return other.functions[key], other, key.rpartition(".")[0] or None
         return None
 
+    def find_called(self, func: ast.expr, module: Module, owner: str | None) -> Function | None:
+        """The function that this calls, if it is in one of the files."""
+        if (name := dotted(func)) is None:
+            return None
+        root, _, rest = name.partition(".")
+        full = module.imports.get(root, root) + (f".{rest}" if rest else "")
+        found = self._find_function(name, full, module, owner)
+        return found[0] if found else None
+
     def _guess_function(self, function: Function, module: Module, owner: str | None) -> Guess:
         if function not in self._known:
             self._known[function] = CHEAP  # in case it calls itself

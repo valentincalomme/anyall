@@ -26,6 +26,8 @@ The order of checks is usually far down the list of things to optimise. First as
 
 This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md).
 
+To find conditions in your own code where the order may matter, run `python -m predicate_profiler find src`. It only reads the code. [docs/migrate.md](docs/migrate.md) explains the rest.
+
 ## Work on it
 
 Run `just check` for the fast checks, `just ci` for everything CI runs, and `just serve-docs` to read the docs with their examples filled in.

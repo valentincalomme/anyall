@@ -1,0 +1,14 @@
+WORTH A LOOK
+
+shop_before.py:19  can_ship, early `return`
+  a slow check runs before one that could go first
+    not address_exists(order)  slow: network, urllib.request.urlopen, in address_exists (shop_before.py:7)
+    not in_stock(order)        slow: database, sqlite3.connect, in in_stock (shop_before.py:12)
+    bool(order['paid'])        cheap
+
+   1 worth a look
+   0 unclear  (show with --unclear)
+   0 to leave as they are  (show with --leave)
+   0 tests with several asserts in a row  (show with --tests)
+
+Often it is enough to put the faster check first by hand.

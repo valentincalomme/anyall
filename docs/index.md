@@ -72,6 +72,7 @@ related checks
 
 The package never changes the order by itself, unless you turn on [self-tuning](self-tuning.md). You copy the suggested line into your code, so the change shows up in review like any other.
 
+- [Move to checks](migrate.md): find conditions where the order may matter, and move them if you want to.
 - [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
 - [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
 - [Fan out or wait](async.md): async checks, one by one or together.

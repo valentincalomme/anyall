@@ -6,6 +6,7 @@ docs_dir = "docs"
 watch = ["tests/usage"]
 nav = [
   { "Home" = "index.md" },
+  { "Move to checks" = "migrate.md" },
   { "Profile your checks" = "guide.md" },
   { "Plan paid and slow checks" = "plans.md" },
   { "Fan out or wait" = "async.md" },

@@ -58,7 +58,7 @@ related checks
   when in_stock passes, has_lines fails 33% of the time (20% overall, 60 inputs)
 ```
 
-The package never changes the order by itself. You copy the suggested line into your code, so the change shows up in review like any other.
+The package never changes the order by itself, unless you turn on [self-tuning](self-tuning.md). You copy the suggested line into your code, so the change shows up in review like any other.
 
 - [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
 - [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.

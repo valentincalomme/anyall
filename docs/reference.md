@@ -195,6 +195,36 @@ One way to run the checks, with means per input: `calls`, `cost`, `predicted_sec
 
 Times two `AsyncChecks`, with `clients` inputs at a time, and returns a `Comparison`.
 
+## `self_tuning`
+
+`self_tuning(decide, checks, explore=0.02, window=200, expire_after=None, min_gain=0.05, minimise="time")`
+
+Returns `TunedChecks`, which measure themselves in use and change their own order. `decide` is `all` or `any`.
+
+| Argument | Meaning |
+| --- | --- |
+| `explore` | what exploring may add, as a share of the usual time or cost. 0 turns it off |
+| `window` | how many explored inputs to remember, at least 50 |
+| `expire_after` | forget explored inputs after this many seconds |
+| `min_gain` | how much faster or cheaper a new order has to be, from 0 to 1 |
+| `minimise` | `"time"` or `"cost"` |
+
+## `TunedChecks`
+
+Call it with an input and pass the results to `all` or `any`, as with `Checks`. `info()` returns a `TuningInfo`, and `reset()` forgets everything and goes back to the written order.
+
+## `TuningInfo`
+
+Print it for a summary.
+
+| Attribute | Meaning |
+| --- | --- |
+| `inputs`, `explored` | inputs seen, and how many of them were explored |
+| `changes` | how often the order changed |
+| `explore_rate` | share of inputs that is explored now |
+| `extra` | what exploring adds, as a share of the usual time or cost |
+| `profile` | the statistics kept now, as a `Profile` whose `best` is the order in use |
+
 ## `compare`
 
 `compare(decide, current, other, samples)`

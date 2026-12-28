@@ -63,6 +63,7 @@ The package never changes the order by itself. You copy the suggested line into 
 - [Profile your checks](guide.md): checks that rely on each other, relations, and what to watch out for.
 - [Plan paid and slow checks](plans.md): branch on earlier results and on properties of the input.
 - [Fan out or wait](async.md): async checks, one by one or together.
+- [Self-tuning](self-tuning.md): follow changes in speed while your code runs.
 - [How it works](how-it-works.md): how the best order and the best plan are found.
 - [Results](results.md): predicted and measured savings.
 - [Reference](reference.md): all public names.

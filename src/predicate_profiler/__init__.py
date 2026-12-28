@@ -20,6 +20,7 @@ from predicate_profiler._profile import (
     profile,
 )
 from predicate_profiler._results import Checks, Explanation, Results, checks
+from predicate_profiler._tuning import TunedChecks, TuningInfo, self_tuning
 
 __all__ = [
     "AsyncChecks",
@@ -35,6 +36,8 @@ __all__ = [
     "Profile",
     "Relation",
     "Results",
+    "TunedChecks",
+    "TuningInfo",
     "Usage",
     "all_of",
     "any_of",
@@ -48,5 +51,6 @@ __all__ = [
     "compare",
     "plan",
     "profile",
+    "self_tuning",
     "together",
 ]

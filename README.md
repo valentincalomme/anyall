@@ -7,9 +7,10 @@ You use `all` and `any` every day to validate, filter and guard. The best way to
 - **Keep `all` and `any`.** `all(order_checks(order))` gives the same answer as before.
 - **See every check that failed**, not only the first.
 - **Get a better order**, or a plan that depends on earlier results and on the input.
+- **Follow changes.** As an option, checks can keep measuring themselves and change their own order.
 - **Fan out or wait.** For async checks, find out which calls to make together.
 
-You stay in control: it suggests a change to your code, and you review it like any other.
+You stay in control: unless you turn on self-tuning, it only suggests a change to your code, and you review it like any other.
 
 This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md), or see the [measured results](docs/results.md).
 

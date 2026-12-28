@@ -78,6 +78,20 @@ Four queries check made-up orders in a PostgreSQL 16 database with 3.5 million r
 
 Going by checks that were timed one at a time, running everything together should have been the fastest in all four rows. On the same machine it was 16% and 60% slower than the written order. There is almost nothing to wait for there, and every extra or cancelled query is work for the same processor. That is why `async_plan` runs its best options for real before it suggests one.
 
+## Self-tuning
+
+New accounts are checked against a SQLite table and a list of 60 blocked words. The table starts with 200 accounts, grows to 20,000, and then gets an index. Each phase has 20,000 inputs, and every version saw the same ones. Times are per input.
+
+| Phase | Fixed order | Self-tuning | Always the best order |
+| --- | --- | --- | --- |
+| 200 accounts | 15.3 µs | 17.6 µs | 15.3 µs |
+| 20,000 accounts | 381 µs | 283 µs | 273 µs |
+| 20,000 accounts, with an index | 11.5 µs | 14.2 µs | 11.5 µs |
+
+The fixed order was the best one for the first phase. With the large table, self-tuning was 26% faster than that and 4% slower than the best order. When the fixed order was already right, self-tuning was 15% and 23% slower, because the checks themselves take so little time. It changed the order after about 400 inputs in the second phase and 5,000 in the third.
+
+With three trivial checks, a usual input takes 5.1 µs instead of 3.8 µs, and an explored one 12.9 µs. A search for a better order takes 1.2 ms with seven checks, and 0.3 ms with fourteen, where a heuristic takes over.
+
 ## Where the prediction is off
 
 The four filters share work: three of them split the page into words, and the first to do so caches the result for the others. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 84% and 78%. When checks share work, trust [`compare`](reference.md#compare) over the prediction.

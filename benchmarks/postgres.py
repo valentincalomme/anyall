@@ -89,7 +89,8 @@ def orders(rng, count):
     ]
 
 
-async def main():
+async def connect():
+    """Make the tables, and the connections that the queries use."""
     global POOL
     dsn = sys.argv[1]
     connection = await asyncpg.connect(dsn)
@@ -99,6 +100,10 @@ async def main():
     POOL = await asyncpg.create_pool(
         dsn, min_size=32, max_size=32, server_settings={"search_path": "predicate_bench"}
     )
+
+
+async def main():
+    await connect()
     rng = random.Random(0)
     for order in orders(rng, 300):  # warm up the caches and the connections
         await order_checks(order).explain()

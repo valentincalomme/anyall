@@ -6,7 +6,7 @@ Every result is an object with typed attributes. You can print it, or pass it on
 - `result.dict()` gives plain Python data: dicts, lists, strings, numbers, booleans and `None`
 - `result.json()` gives the same as JSON
 
-This works for the results of `explain`, `profile`, `plan`, `compare`, `aio.plan`, `aio.compare` and the `info()` of self-tuning.
+This works for the results of `explain`, `profile`, `plan`, `compare`, `aio.plan`, `aio.compare` and the `info()` of self-tuning, also for async checks.
 
 ```python
 --8<-- "tests/usage/test_results_as_data.py:explain"

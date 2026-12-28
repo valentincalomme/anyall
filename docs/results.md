@@ -105,6 +105,19 @@ The fixed order was the best one for the first phase. With the large table, self
 
 With three trivial checks, a usual input takes 5.1 µs instead of 3.8 µs, and an explored one 12.9 µs. A search for a better order takes 1.2 ms with seven checks, and 0.3 ms with fourteen, where a heuristic takes over.
 
+### Async checks
+
+The four queries from [Fan out or wait](#fan-out-or-wait), on a database that changes. One set of self-tuning checks, with `parallel=4`, kept what it learned from phase to phase. In each phase it got the number of orders in the second column. The other versions then ran on the second half of those. Times are per order, from one run.
+
+| Phase | Orders | Written order | Plan made for this phase | Self-tuning, first half | Self-tuning, second half |
+| --- | --- | --- | --- | --- | --- |
+| 5 ms away, one at a time | 2,000 | 21.6 ms | 8.5 ms | 21.7 ms | 12.1 ms |
+| 5 ms away, 16 at a time | 8,000 | 26.0 ms | 19.3 ms | 21.6 ms | 21.6 ms |
+| Same machine, 16 at a time | 8,000 | 12.8 ms | 10.9 ms | 17.8 ms | 13.0 ms |
+| Same machine, one at a time | 4,000 | 2.9 ms | 2.7 ms | 2.8 ms | 2.7 ms |
+
+An earlier version trusted its predictions and never left the wrong choice in the third phase. It ran everything together, which kept the database busy. The explored checks were then slow too, so running them one by one was predicted to take 33 ms. In reality it took 12 ms. That is why every new way now gets a trial on real inputs.
+
 ## Where the prediction is off
 
 The four filters share work: three of them split the page into words, and the first to do so caches the result for the others. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 84% and 78%. When checks share work, trust [`compare`](reference.md#compare) over the prediction.

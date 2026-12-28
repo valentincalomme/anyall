@@ -6,7 +6,7 @@ Some parts of this package are settled, and others are still being tried out. Th
 | --- | --- |
 | [`checks`](reference.md#checks), [`some`](reference.md#some), [`every`](reference.md#every) and [`check`](reference.md#check) with `after` | [`plan`](reference.md#plan_1), and `cost` in `check` |
 | `explain()` | [`tune`](reference.md#tune) |
-| [`profile`](reference.md#profile) and [`compare`](reference.md#compare) | [`aio.plan`](reference.md#aioplan) |
+| [`profile`](reference.md#profile) and [`compare`](reference.md#compare) | [`aio.plan`](reference.md#aioplan) and [`aio.tune`](reference.md#aiotune) |
 | running [async checks](async.md): `aio.checks`, `aio.together`, `aio.all`, `aio.any` and `aio.compare` | the command [`python -m anyall find`](migrate.md#find-conditions-to-look-at) |
 
 A class belongs with the function that returns it. The [reference](reference.md) marks every experimental name, and so does its docstring, which your editor and `help()` show.

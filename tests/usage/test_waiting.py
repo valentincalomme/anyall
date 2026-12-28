@@ -47,3 +47,16 @@ def test_fan_out_or_wait() -> None:
         assert made.after.calls <= 2.5
 
     asyncio.run(suggest())
+
+    # --8<-- [start:tune]
+    tuned_checks = aio.tune(all, order_checks)
+
+    async def accept_tuned(order: dict[str, int]) -> bool:
+        return await aio.all(tuned_checks(order))
+
+    # --8<-- [end:tune]
+    assert asyncio.run(accept_tuned(good))
+    # --8<-- [start:tune-info]
+    print(tuned_checks.info())
+    # --8<-- [end:tune-info]
+    assert tuned_checks.info().inputs == 1

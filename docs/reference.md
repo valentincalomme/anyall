@@ -391,11 +391,67 @@ One way to run the checks, with means per input.
 | `measured` | measured time, or `None` if it was not run for real |
 | `seconds` | the measured time, or else the predicted one |
 
+### `aio.tune`
+
+*[Experimental](stability.md).*
+
+`aio.tune(decide, checks, calls=None, parallel=None, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
+
+Lets async checks measure themselves in use, and change their order and which ones run together. See [Self-tuning](self-tuning.md#async-checks) for how it decides and what it costs. `decide` is the builtin `all` or `any`.
+
+| Argument | Meaning |
+| --- | --- |
+| `calls` | most calls per input, on average |
+| `parallel` | most checks at the same time, by default the size of the largest group you wrote |
+| `explore` | what exploring may add, as a share of the usual time or cost. Lost trials may add as much again. 0 turns both off |
+| `window` | how many explored inputs to remember, at least 50 |
+| `ttl` | forget explored inputs after this many seconds |
+| `gain` | how much faster or cheaper a new way has to be |
+| `minimise` | `"time"` or `"cost"` |
+
+Returns [`aio.TunedChecks`](#aiotunedchecks). Raises `ValueError` if an argument is out of range, with more than seven checks, or if you minimise cost and no check has one.
+
+### `aio.TunedChecks`
+
+*[Experimental](stability.md).*
+
+Call it with an input to get [`aio.Results`](#aioresults), like `aio.Checks`. Create it once and keep it, because it holds the statistics. Use it from one event loop.
+
+| Method | Meaning |
+| --- | --- |
+| `info()` | what it did so far, as an [`aio.TuningInfo`](#aiotuninginfo) |
+| `reset()` | forgets everything and goes back to the way you wrote the checks |
+
+### `aio.TuningInfo`
+
+*[Experimental](stability.md).*
+
+Print it for a summary.
+
+| Attribute | Meaning |
+| --- | --- |
+| `best` | the way in use, as `aio.Checks` |
+| `inputs` | inputs seen |
+| `explored` | how many of them were explored |
+| `changes` | how often it started to use another way |
+| `rate` | share of inputs that is explored now |
+| `extra` | what exploring adds, as a share of the usual time or cost |
+| `samples` | explored inputs that are kept now |
+| `before` | the [`aio.Option`](#aiooption) for the way you wrote the checks |
+| `after` | the [`aio.Option`](#aiooption) for the way in use, with the time measured on recent inputs |
+| `trying` | the way that is on trial, or `None` |
+| `decide` | `"all"` or `"any"` |
+| `minimise` | `"time"` or `"cost"` |
+
+| Method | Meaning |
+| --- | --- |
+| `dict()`, `json(indent=None)` | the summary as [data](data.md) |
+
 ### `aio.compare`
 
 `await aio.compare(decide, current, other, samples, clients=1)`
 
-Times two `aio.Checks`, with `clients` inputs at a time. Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two inputs. A check that raises an error is timed like any other.
+Times two `aio.Checks` or `aio.TunedChecks`, with `clients` inputs at a time. Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two inputs. A check that raises an error is timed like any other.
 
 ## Command line
 
@@ -405,4 +461,4 @@ Times two `aio.Checks`, with `clients` inputs at a time. Returns a [`Comparison`
 
 ## Logging
 
-Self-tuning logs every change of the order to the `anyall` logger, at level `INFO`.
+Self-tuning logs every change to the `anyall` logger, at level `INFO`.

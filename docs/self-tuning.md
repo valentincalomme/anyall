@@ -1,7 +1,7 @@
 # Self-tuning
 
 !!! warning "Experimental"
-    `tune` can change in any release. See [Stable and experimental](stability.md).
+    `tune` and `aio.tune` can change in any release. See [Stable and experimental](stability.md).
 
 A good order can go out of date. A lookup slows down as its table fills and speeds up again once it has an index. A changed regex takes longer. Other inputs start to come in.
 
@@ -64,4 +64,53 @@ This test checks new accounts against a SQLite table and a list of blocked words
 - Statistics are in memory. Every process learns for itself and starts again from the written order after a restart.
 - It takes a while to notice a change: 400 and 5,000 inputs in the test above. A higher `explore` or a smaller `window` makes it faster.
 - Checks must be read-only, because exploring runs checks that would normally be skipped.
-- It chooses one order for all inputs. It does not split on properties of the input, and it does not support async checks yet.
+- It chooses one order for all inputs. It does not split on properties of the input.
+
+## Async checks
+
+[Async checks](async.md) have more to choose: the order, and which checks run at the same time. Use `aio.tune` for them:
+
+```python
+--8<-- "tests/usage/test_waiting.py:tune"
+```
+
+It explores in the same way, one check at a time. What differs is that it does not trust the prediction. Running checks together can make a busy service slower, and the prediction does not see that. The reverse also happens: if the way in use keeps the service busy, every check is slow, and a way with fewer calls looks slower than it would be.
+
+So another way first gets a **trial**. It takes turns with the way in use, about 50 inputs each, until 100 inputs of both are timed. It only stays if it is at least 5% faster. The trials always include the way with the fewest calls, even if it is predicted to be slower.
+
+If inputs suddenly take 1.5 times longer or shorter than when the way in use was new, the old statistics are dropped and the next trial starts at once.
+
+To see what it is doing:
+
+```python
+--8<-- "tests/usage/test_waiting.py:tune-info"
+```
+
+### What it costs
+
+- A usual input takes about 1.7 µs more than with `aio.checks`. That is little compared with a database call.
+- An explored input waits for all checks, one by one. `explore` limits this as described above.
+- A trial that is lost costs time as well. The next one waits until that time is within `explore` too, and at least 1,000 inputs. So with the default, exploring and trials together add about 4%. While the first way is still being tested, or just after a change, it can be more.
+
+Trials only happen when it minimises time. With `minimise="cost"` it changes at once, because the cost of a call is known.
+
+### Does it help?
+
+The same four queries as in [Fan out or wait](async.md#what-to-expect) ran on a PostgreSQL database that changed three times. One set of self-tuning checks went through all phases, with `parallel=4`. It saw twice as many orders as the others in each phase, so its first half shows how it got used to a change.
+
+| Phase | Written order | Plan made for this phase | Self-tuning, first half | Self-tuning, second half |
+| --- | --- | --- | --- | --- |
+| 5 ms away, one order at a time | 21.6 ms | 8.5 ms | 21.7 ms | 12.1 ms |
+| 5 ms away, 16 at a time | 26.0 ms | 19.3 ms | 21.6 ms | 21.6 ms |
+| Same machine, 16 at a time | 12.8 ms | 10.9 ms | 17.8 ms | 13.0 ms |
+| Same machine, one at a time | 2.9 ms | 2.7 ms | 2.8 ms | 2.7 ms |
+
+- When the database was far away it learned to run everything together, after about 1,300 orders.
+- **It can also be slower than doing nothing.** In the third phase it kept running everything together for a while, although that had become the wrong choice.
+- If your service does not change much, make a plan once and use that.
+
+### Limits
+
+- It handles up to seven checks.
+- Use it from one event loop.
+- It needs a steady flow of inputs. With a few per minute it takes hours to learn anything.

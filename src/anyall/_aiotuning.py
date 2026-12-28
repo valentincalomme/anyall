@@ -32,6 +32,16 @@ down the other one too, and then does not look slower.
 TRIAL = 100
 """Inputs to time for each of the two ways in a trial."""
 
+PAUSE = 1000
+"""Fewest inputs between two trials."""
+
+MOVED = 1.5
+"""How many times slower or faster things have to be before old statistics are dropped."""
+
+
+def moved(before: float, after: float) -> bool:
+    return max(before, after) > MOVED * min(before, after)
+
 
 @dataclass(frozen=True)
 class TuningInfo(Data):
@@ -109,12 +119,26 @@ class Trial:
 
     ways: tuple[Stages, Stages]
     """The one in use, and the one that may replace it."""
-    started: int = 0
     seconds: tuple[list[float], list[float]] = field(default_factory=lambda: ([], []))
+    inputs: list[int] = field(default_factory=lambda: [0, 0])
+    _turn: int = 1
+    _left: int = 0
+    _unfair: int = 0
 
-    def next_turn(self) -> int:
-        self.started += 1
-        return (self.started - 1) // BLOCK % 2
+    def next_turn(self, running: int) -> tuple[int, bool]:
+        """Which way comes next, and whether its time counts.
+
+        After a change of turns, the inputs that are still running went the other
+        way. The first ones, as many as that, do not count.
+        """
+        if not self._left:
+            self._turn = 1 - self._turn
+            self._unfair = running
+            self._left = BLOCK + running
+        self._left -= 1
+        self._unfair -= 1
+        self.inputs[self._turn] += 1
+        return self._turn, self._unfair < 0
 
     @property
     def done(self) -> bool:
@@ -126,7 +150,9 @@ class TunedResults(Results):
 
     def __init__(self, tuned: TunedChecks, item: Any, *, explore: bool):
         self._trial = None if explore else tuned.trial
-        self._turn = self._trial.next_turn() if self._trial else 0
+        self._turn, self._counts = (
+            self._trial.next_turn(tuned.running) if self._trial else (0, True)
+        )
         way = self._trial.ways[self._turn] if self._trial else tuned.way
         super().__init__(tuned.ways.as_checks(way), item)
         self._way = way
@@ -147,11 +173,13 @@ class TunedResults(Results):
             await tuned.learn(row)
             return await super().decide(decisive)
         start = perf_counter()
+        tuned.running += 1
         try:
             return await self._decide_as_written(decisive)
         finally:
+            tuned.running -= 1
             finished = decisive in self._known.values() or self._errors or self._all_known()
-            if fresh and finished:
+            if fresh and finished and self._counts:
                 tuned.timed(self._way, perf_counter() - start, self._trial, self._turn)
 
     async def _decide_as_written(self, decisive: bool) -> bool:
@@ -213,6 +241,8 @@ class TunedChecks:
         self._window = window
         self._ttl = ttl
         self._gain = gain
+        self.running = 0
+        """Inputs that wait for their answer now, except the explored ones."""
         self._observed: deque[tuple[float, Row]] = deque(maxlen=window)
         self.reset()
 
@@ -225,6 +255,8 @@ class TunedChecks:
         self._inputs = self._explored = self._changes = 0
         self._searching = False
         self._start = object()
+        self._candidates: list[Stages] = []
+        """Ways that may be worth a trial."""
         self._use(self.ways.written)
 
     def _use(self, way: Stages) -> None:
@@ -233,10 +265,15 @@ class TunedChecks:
         self.trial: Trial | None = None
         self._recent: deque[float] = deque(maxlen=TRIAL)
         """How long recent inputs took."""
-        self._rejected: dict[Stages, int] = {}
-        """Ways that lost a trial, and how many inputs were explored by then."""
-        self._pause = max(1, self._window // 10)
-        self._search_at = self._explored + self._pause
+        self._forget_trials()
+
+    def _forget_trials(self) -> None:
+        self._timed = 0
+        self._normal: float | None = None
+        """How long inputs took when this way was new."""
+        self._lost: dict[Stages, int] = {}
+        """Ways that lost a trial, and how many inputs there were by then."""
+        self._next_trial = self._inputs
 
     def __call__(self, item: Any) -> TunedResults:
         self._inputs += 1
@@ -274,8 +311,8 @@ class TunedChecks:
         rows = self._rows()
         if self._explored % ESTIMATE_EVERY == 0:
             self._limit_exploring(rows)
-        due = self._explored >= self._search_at and len(rows) >= MIN_SAMPLES
-        if not due or self._searching or self.trial:
+        due = self._explored % max(1, self._window // 10) == 0 and len(rows) >= MIN_SAMPLES
+        if not due or self._searching:
             return
         self._searching, start = True, self._start
         began = perf_counter()
@@ -287,43 +324,49 @@ class TunedChecks:
                 self._searching = False
         if start is self._start:
             self._learning += perf_counter() - began
-            self._search_at = self._explored + self._pause
             self._consider(found, rows)
 
     def _consider(self, found: Sequence[Stages], rows: Sequence[Row]) -> None:
-        """Pick the most promising way, and try it out if its time is a prediction."""
+        """Change to a better way, or pick the ways to try out if time matters.
+
+        A predicted time cannot be trusted. Checks may slow each other down when they
+        run together. And if the way in use keeps the service busy, everything is
+        slow, so a way with fewer calls looks slower than it would be.
+        """
 
         def fits(option: Option) -> bool:
             return self._calls is None or option.calls <= self._calls
 
-        def amount(option: Option) -> float:
-            return option.seconds if self._minimise == "time" else option.cost
+        def amount(way: Stages) -> float:
+            return options[way].predicted if self._minimise == "time" else options[way].cost
 
-        now = self.ways.option(self.way, rows)
-        if self._recent:
-            now = replace(now, measured=fmean(self._recent))
-        others = {way: self.ways.option(way, rows) for way in found if way != self.way}
-        allowed = {way: option for way, option in others.items() if fits(option)}
-        if not fits(now) or self.ways.raises_more(self.way, rows):
+        options = {way: self.ways.option(way, rows) for way in (*found, self.way)}
+        others = [way for way in found if way != self.way and fits(options[way])]
+        if not fits(options[self.way]) or self.ways.raises_more(self.way, rows):
             # Not an improvement but a repair, so there is nothing to compare.
-            if allowed or others:
-                fewest = min(others, key=lambda way: others[way].calls)
-                self._change_to(min(allowed, key=lambda way: amount(allowed[way]), default=fewest))
+            best = min(others, key=amount, default=found[0])
+            if best != self.way:
+                self._change_to(best)
             return
-        better = sorted(
-            (amount(option), way)
-            for way, option in allowed.items()
-            if amount(option) < amount(now) * (1 - self._gain)
-            and self._explored - self._rejected.get(way, -self._window) >= self._window
-        )
-        if not better:
-            return
+        better = [w for w in others if amount(w) < amount(self.way) * (1 - self._gain)]
         if self._minimise == "cost":
-            self._change_to(better[0][1])
-        else:
-            # If the best prediction was wrong, its neighbours probably are too.
-            way = self.random.choice(better)[1] if self._rejected else better[0][1]
-            self.trial = Trial((self.way, way))
+            if better:
+                self._change_to(min(better, key=amount))
+            return
+        self._candidates = []
+        if others:
+            # Whatever is predicted, look at both extremes: the fastest if the service
+            # is not busy, and the one with the fewest calls if it is.
+            self._candidates = [others[-1], others[0]]
+            if better:
+                self._candidates = [min(better, key=amount), others[0], self.random.choice(better)]
+        self._try_next()
+
+    def _try_next(self) -> None:
+        """Start a trial with the candidate that was not tried for the longest time."""
+        candidates = [way for way in self._candidates if way != self.way]
+        if candidates and self.trial is None and self._inputs >= self._next_trial:
+            self.trial = Trial((self.way, min(candidates, key=lambda w: self._lost.get(w, -1))))
 
     def _change_to(self, way: Stages) -> None:
         self._use(way)
@@ -332,21 +375,38 @@ class TunedChecks:
 
     def timed(self, way: Stages, seconds: float, trial: Trial | None, turn: int) -> None:
         """Remember how long an input took that was not explored."""
+        if self._minimise == "cost":
+            return
         if way == self.way:
             self._recent.append(seconds)
-        if trial is None or trial is not self.trial:
-            return
-        trial.seconds[turn].append(seconds)
-        if not trial.done:
-            return
+            self._timed += 1
+            if self._timed % TRIAL == 0:
+                self._compare_with_normal(fmean(self._recent))
+        if trial is not None and trial is self.trial:
+            trial.seconds[turn].append(seconds)
+            if trial.done:
+                self._decide(trial)
+        self._try_next()
+
+    def _compare_with_normal(self, now: float) -> None:
+        if self._normal is None:
+            self._normal = now
+        elif max(now, self._normal) > MOVED * min(now, self._normal):
+            # Something changed, so old statistics no longer predict anything.
+            self._observed.clear()
+            self._forget_trials()
+
+    def _decide(self, trial: Trial) -> None:
         now, then = map(fmean, trial.seconds)
         if then < now * (1 - self._gain):
             self._change_to(trial.ways[1])
             return
         self.trial = None
-        self._rejected[trial.ways[1]] = self._explored
-        self._pause = min(2 * self._pause, self._window)
-        self._search_at = self._explored + self._pause
+        self._lost[trial.ways[1]] = self._inputs
+        # Wait until the time that this took is within what exploring may add.
+        added = (then - now) * trial.inputs[1]
+        pause = added / (self._explore * now) if self._explore and now else 0
+        self._next_trial = self._inputs + max(PAUSE, round(pause))
 
     def _limit_exploring(self, rows: Sequence[Row]) -> None:
         """Explore as often as the allowed extra time or cost permits."""

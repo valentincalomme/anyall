@@ -5,18 +5,22 @@ Use it as `from anyall import aio`, because it has its own `all` and `any`.
 
 from anyall._aio import Checks, Results, checks, together
 from anyall._aioplan import Option, Plan, compare, plan
+from anyall._aiotuning import TunedChecks, TuningInfo, tune
 
 __all__ = [
     "Checks",
     "Option",
     "Plan",
     "Results",
+    "TunedChecks",
+    "TuningInfo",
     "all",
     "any",
     "checks",
     "compare",
     "plan",
     "together",
+    "tune",
 ]
 
 

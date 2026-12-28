@@ -42,6 +42,12 @@ MAX_EXACT_CHECKS = 7
 """Above this many checks a heuristic picks the order, as the search delays an input."""
 
 
+def exploring_rate(explore: float, usual: float, extra: float) -> float:
+    """The share of inputs to explore, if that adds `extra` to what they usually take."""
+    allowed = explore * usual / extra if extra > 0 else MAX_RATE
+    return min(allowed, MAX_RATE) if explore else 0.0
+
+
 @dataclass(frozen=True)
 class Observation:
     """The result, time and cost of every check on one explored input."""
@@ -327,8 +333,7 @@ class TunedChecks:
         if self.minimise == "time":
             extra += len(self._observed) * self._learning / self._explored
         self._extra = extra / usual if usual else 0.0
-        allowed = self._explore * usual / extra if extra > 0 else MAX_RATE
-        self._rate = min(allowed, MAX_RATE) if self._explore else 0.0
+        self._rate = exploring_rate(self._explore, usual, extra)
 
     def _spent_without_exploring(self, observation: Observation) -> float:
         spent, each = 0.0, self._spent(observation)

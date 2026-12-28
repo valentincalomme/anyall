@@ -4,19 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import random
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from time import perf_counter
 from typing import Any, Literal
 
-from anyall._aio import (
-    Checks,
-    call,
-    stages_text,
-)
-from anyall._checks import Predicate, cost_of, name_of
+from anyall._aio import Checks, Results, call, stages_names, stages_text
+from anyall._checks import Predicate, cost_of
 from anyall._data import Data
 from anyall._profile import Comparison
 from anyall._report import duration, table
@@ -58,7 +54,7 @@ class Option:
 
     def data(self) -> dict[str, Any]:
         return {
-            "stages": [[name_of(check) for check in stage] for stage in self.checks.stages],
+            "stages": stages_names(self.checks),
             "predicted": self.predicted,
             "measured": self.measured,
             "calls": self.calls,
@@ -161,48 +157,18 @@ async def plan(
     `trials` are then run for real on half of the samples, with `clients`
     inputs at the same time. Set it to 0 to save those calls and trust the prediction.
     """
-    decisive = decisive_result(decide)
-    if len(checks.checks) > MAX_CHECKS:
-        raise ValueError(f"aio.plan handles up to {MAX_CHECKS} checks")
-    if decisive and any(checks.needs(check) for check in checks.checks):
-        raise ValueError("any stops when a check passes, so none can rely on another passing")
+    ways = Ways(decide, checks)
+    decisive = ways.decisive
     rng = random.Random(0)
     items = list(samples)
     rng.shuffle(items)
-    rows = [await _record(checks, item, rng) for item in items]
+    rows = [await record(checks, item, rng) for item in items]
     if len(rows) < 2:
         raise ValueError("a plan takes at least two samples")
     learned, held_out = rows[::2], rows[1::2]
 
-    position = {check: i for i, check in enumerate(checks.checks)}
-    written: Stages = tuple(tuple(position[c] for c in stage) for stage in checks.stages)
-    needs = [{position[n] for n in checks.needs(check)} for check in checks.checks]
-    prices = [cost_of(check) for check in checks.checks]
-    by_cost = any(prices)
-
-    def option(stages: Stages) -> Option:
-        seconds, runs = _replay(stages, held_out, decisive)
-        return Option(
-            checks
-            if stages == written
-            else Checks(
-                [tuple(checks.checks[i] for i in stage) for stage in stages], checks.__name__
-            ),
-            seconds,
-            sum(runs),
-            sum(n * price for n, price in zip(runs, prices, strict=True)),
-        )
-
-    current = option(written)
-    found = _options(
-        learned,
-        needs,
-        prices if by_cost else [1.0] * len(prices),
-        written,
-        decisive,
-        parallel or len(prices),
-    )
-    options = [option(stages) for stages in found]
+    current = ways.option(ways.written, held_out)
+    options = [ways.option(way, held_out) for way in ways.search(learned, parallel)]
 
     def fits(o: Option) -> bool:
         return (calls is None or o.calls <= calls) and (cost is None or o.cost <= cost)
@@ -226,11 +192,53 @@ async def plan(
         within = [o for o in options if o.measured is not None]
     chosen = min(within, key=lambda o: o.seconds)
     current_fits = fits(current) and (
-        parallel is None or all(len(stage) <= parallel for stage in written)
+        parallel is None or all(len(stage) <= parallel for stage in ways.written)
     )
     if current_fits and chosen.seconds > current.seconds * (1 - gain):
         chosen = current
     return Plan("any" if decisive else "all", current, chosen, tuple(options), len(held_out))
+
+
+class Ways:
+    """The ways to run some checks, and what each would have done on recorded inputs."""
+
+    def __init__(self, decide: Decide, checks: Checks):
+        self.decisive = decisive_result(decide)
+        if len(checks.checks) > MAX_CHECKS:
+            raise ValueError(f"this handles up to {MAX_CHECKS} checks")
+        if self.decisive and any(checks.needs(check) for check in checks.checks):
+            raise ValueError("any stops when a check passes, so none can rely on another passing")
+        self.checks = checks
+        position = {check: i for i, check in enumerate(checks.checks)}
+        self.written: Stages = tuple(tuple(position[c] for c in s) for s in checks.stages)
+        self._needs = [{position[n] for n in checks.needs(check)} for check in checks.checks]
+
+    def option(self, stages: Stages, rows: Sequence[Row]) -> Option:
+        """This way to run the checks, with its means on the recorded inputs."""
+        seconds, runs = _replay(stages, rows, self.decisive)
+        costs = [n * cost_of(c) for n, c in zip(runs, self.checks.checks, strict=True)]
+        return Option(self.as_checks(stages), seconds, sum(runs), sum(costs))
+
+    def as_checks(self, stages: Stages) -> Checks:
+        if stages == self.written:
+            return self.checks
+        every = self.checks.checks
+        return Checks([tuple(every[i] for i in s) for s in stages], self.checks.__name__)
+
+    def search(self, rows: Sequence[Row], parallel: int | None) -> list[Stages]:
+        """Every way that no other beats on both time and cost, from cheap to fast."""
+        prices = [cost_of(check) for check in self.checks.checks]
+        if not any(prices):
+            prices = [1.0] * len(prices)  # then the number of calls counts
+        most = parallel or len(prices)
+        return _options(rows, self._needs, prices, self.written, self.decisive, most)
+
+    def raises_more(self, stages: Stages, rows: Sequence[Row]) -> bool:
+        """Whether this raises an error on an input where the written way does not."""
+        return any(
+            _raises(stages, row, self.decisive) and not _raises(self.written, row, self.decisive)
+            for row in rows
+        )
 
 
 def _spread(options: Sequence[Option], count: int) -> list[Option]:
@@ -242,7 +250,7 @@ def _spread(options: Sequence[Option], count: int) -> list[Option]:
     return [options[round(i * (len(options) - 1) / (count - 1))] for i in range(count)]
 
 
-async def _record(checks: Checks, item: Any, rng: random.Random) -> Row:
+async def record(checks: Checks, item: Any, rng: random.Random) -> Row:
     results: dict[Predicate, bool | Exception] = {}
     seconds: dict[Predicate, float] = {}
     waiting = list(checks.checks)
@@ -282,7 +290,8 @@ def _replay(stages: Stages, rows: Sequence[Row], decisive: bool) -> tuple[float,
             total += seconds
             if settled:
                 break
-    return total / len(rows), [n / len(rows) for n in runs]
+    count = len(rows) or 1
+    return total / count, [n / count for n in runs]
 
 
 def _raises(stages: Stages, row: Row, decisive: bool) -> bool:
@@ -355,8 +364,8 @@ def _undominated(found: list[tuple[float, float, Stages]]) -> list[tuple[float, 
 
 async def compare(
     decide: Decide,
-    current: Checks,
-    other: Checks,
+    current: Callable[[Any], Results],
+    other: Callable[[Any], Results],
     samples: Iterable[Any],
     *,
     clients: int = 1,
@@ -379,7 +388,7 @@ async def compare(
 
 async def _mean_seconds(
     decisive: bool,
-    checks: Checks,
+    checks: Callable[[Any], Results],
     items: Sequence[Any],
     clients: int,
 ) -> float:

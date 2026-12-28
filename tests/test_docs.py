@@ -105,6 +105,13 @@ def test_every_attribute_is_documented(name: str) -> None:
     assert documented <= found
 
 
+def test_experimental_names_are_marked_everywhere() -> None:
+    marked = {name for name, text in ENTRIES.items() if text.startswith("\n*[Experimental]")}
+    warned = {n for n, v in PUBLIC.items() if "Experimental: " in (inspect.getdoc(v) or "")}
+    assert marked == warned
+    assert {"plan", "tune", "aio.plan"} <= marked
+
+
 def test_links_between_pages_work() -> None:
     for path, text in PAGES.items():
         for target in re.findall(r"\]\((?!https?:|#)([^)#]+)", text):

@@ -1,0 +1,33 @@
+# Stable and experimental
+
+Some parts of this package are settled, and others are still being tried out. This page says which are which, and what you can expect of each. It applies from the first release.
+
+| Stable | Experimental |
+| --- | --- |
+| [`checks`](reference.md#checks), [`some`](reference.md#some), [`every`](reference.md#every) and [`check`](reference.md#check) with `after` | [`plan`](reference.md#plan_1), and `cost` in `check` |
+| `explain()` | [`tune`](reference.md#tune) |
+| [`profile`](reference.md#profile) and [`compare`](reference.md#compare) | [`aio.plan`](reference.md#aioplan) |
+| running [async checks](async.md): `aio.checks`, `aio.together`, `aio.all`, `aio.any` and `aio.compare` | the command [`python -m anyall find`](migrate.md#find-conditions-to-look-at) |
+
+A class belongs with the function that returns it. The [reference](reference.md) marks every experimental name, and so does its docstring, which your editor and `help()` show.
+
+## Stable
+
+Code that uses a stable name keeps working. If a name has to change or go, the old way first gives a `DeprecationWarning` for at least one minor release, such as from 0.3 to 0.4. The changelog says what to use instead.
+
+This also holds for the attributes in the reference, and for the names in [`dict()` and `json()`](data.md). New attributes, names and optional arguments can be added at any time.
+
+## Experimental
+
+An experimental part can change or go in any release, without a warning first. The changelog does list it. If you use one, pin the exact version of the package.
+
+Experimental does not mean untested. These parts give the same answers as the checks you wrote, and the tests cover that. What is not settled is their names and arguments, how they choose, and whether they are useful enough to keep.
+
+A part becomes stable when it has been useful in real code and its names have not needed a change since.
+
+## Never promised
+
+- The text that `print` shows. Use [data](data.md) if a program has to read it.
+- Which order is suggested. A new release can find a better one.
+- How long anything takes.
+- Names that start with an underscore, and attributes that are not in the reference.

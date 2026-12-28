@@ -11,8 +11,8 @@ With this package you define your checks once, and then:
 - **profile** them: how long each takes, how often it fails, and how the checks relate
 - **plan** them: which check to run next, given what is already known
 
-!!! note "Prototype"
-    The API can still change.
+!!! note "Not released yet"
+    Defining, explaining and profiling checks is meant to stay as it is. Plans and self-tuning are [experimental](stability.md).
 
 ## What to expect
 
@@ -44,6 +44,7 @@ In short:
 | use it in code you already have | [Move to checks](migrate.md) |
 | look up a function or an attribute | [Reference](reference.md) |
 | know how it finds an order | [How it works](how-it-works.md) |
+| know what can still change | [Stable and experimental](stability.md) |
 | see what was measured, also without any gain | [Results](results.md) |
 
 The guides go deeper into one subject each: [profiling](guide.md), [plans](plans.md), [async checks](async.md), [self-tuning](self-tuning.md) and [results as data](data.md).

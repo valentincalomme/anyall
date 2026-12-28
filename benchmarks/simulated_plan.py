@@ -12,7 +12,7 @@ import json
 import random
 from collections import Counter
 
-from predicate_profiler import all_of, any_of, check, plan, profile
+from predicate_profiler import any_of, check, checks, plan, profile
 
 calls = Counter()
 
@@ -27,7 +27,7 @@ def fake_check(name, cost):
 
 
 PRICES = {"is_polite": 0.2, "answers_question": 1.0, "is_customer": 0.01, "is_partner": 0.05}
-may_send = all_of(
+reply_checks = checks(
     fake_check("answers_question", PRICES["answers_question"]),
     fake_check("is_polite", PRICES["is_polite"]),
     any_of(
@@ -35,7 +35,7 @@ may_send = all_of(
         fake_check("is_customer", PRICES["is_customer"]),
         name="is_known",
     ),
-    name="may_send",
+    name="reply_checks",
 )
 
 
@@ -53,7 +53,7 @@ def message(rng):
 
 def spend(version, messages):
     calls.clear()
-    answers = [version(m) for m in messages]
+    answers = [all(version(m)) for m in messages]
     used = {name: calls[name] / len(messages) for name in PRICES}
     return answers, sum(PRICES[n] * used[n] for n in PRICES), used
 
@@ -62,16 +62,18 @@ def main():
     rng = random.Random(0)
     samples = [message(rng) for _ in range(2000)]
     fresh = [message(rng) for _ in range(20_000)]
-    order = plan(may_send, samples, minimise="cost")
-    tree = plan(may_send, samples, split_by={"length": lambda m: m["length"]}, minimise="cost")
-    print(profile(may_send, samples), tree, sep="\n\n")
+    order = plan(all, reply_checks, samples, minimise="cost")
+    tree = plan(
+        all, reply_checks, samples, split_by={"length": lambda m: m["length"]}, minimise="cost"
+    )
+    print(profile(all, reply_checks, samples), tree, sep="\n\n")
     expected, results = {}, {}
-    versions = {"written order": may_send, "without properties": order, "with length": tree}
+    versions = {"written order": reply_checks, "without properties": order, "with length": tree}
     answers = {}
     for name, version in versions.items():
         answers[name], cost, used = spend(version, fresh)
         results[name] = {"cost": round(cost, 4), "calls": used}
-        expected[name] = version.expected.cost if version is not may_send else tree.current.cost
+        expected[name] = version.expected.cost if version is not reply_checks else tree.current.cost
     assert len({tuple(a) for a in answers.values()}) == 1
     print(json.dumps({"expected": expected, "measured": results}, indent=2))
 

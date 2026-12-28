@@ -8,13 +8,17 @@ A single order treats every input the same. In a plan, the next check depends on
 
 `cost` is what one call costs, in any unit. Use `minimise="cost"` to spend as little as possible, or leave it out to minimise time. To make fewer calls to something slow or unreliable, give those checks a cost of 1.
 
-A plan is called like the group it came from. For checks that give a fixed result, the answer is the same:
+Use a plan like the checks it came from. For checks that give a fixed result, the answer is the same:
 
 ```python
 --8<-- "tests/usage/test_planning.py:use"
 ```
 
-Printing a plan shows how often each check runs before and after, and the plan as a Python function. Paste that function into your code to have the change reviewed like any other.
+Printing a plan shows how often each check runs before and after, and the plan as a Python generator. Paste that into your code to have the change reviewed like any other.
+
+## When a property helps
+
+A property helps when it predicts a different best order. That is the case if a check is much slower for some inputs than for others, such as a model that reads long texts, or if different inputs fail different checks. If run times and results are about the same for all inputs, one good order is enough. See the [measurements](results.md#when-a-split-on-a-property-pays-off).
 
 ## Properties are only measured when they pay off
 

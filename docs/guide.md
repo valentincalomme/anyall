@@ -17,13 +17,13 @@ Some checks only work once another has passed. Say so with `after`:
 --8<-- "tests/usage/test_orders.py:after"
 ```
 
-The profiler only suggests orders that respect this, and `all_of` refuses an order that does not:
+The profiler only suggests orders that respect this, and `checks` refuses an order that does not:
 
 ```python
 --8<-- "tests/usage/test_orders.py:wrong-order"
 ```
 
-In an `any_of`, a check with `after` runs once the other check did not pass.
+If the other check failed, this one does not run and gives no result. That suits `all`, which has stopped by then.
 
 ## How checks relate
 
@@ -41,7 +41,7 @@ If two checks nearly always fail together, one of them may be redundant. `relati
 
 ## Explain in tests
 
-An explanation is true when the group passes, so a test can assert it. If it fails, pytest shows every check, not only the first that failed.
+Use the explanation as the message of an assertion. A failing test then shows every check, not only the first that failed.
 
 ```python
 --8<-- "tests/usage/test_explaining.py:assert"
@@ -55,11 +55,13 @@ This is what an explanation looks like:
 
 ## Fast or complete
 
-Stopping early and showing every failure cannot be had in the same call, so they are separate. Call the group for the answer, and call `explain` when someone needs to see why. In an `all_of`, only rejected inputs need that second call. An input that passes has no failures to show.
+Speed comes from stopping early, and a full explanation needs every result. You do not have to choose up front: keep the results in a variable, pass them to `all`, and call `explain` only if someone needs to see why. The results remember what already ran, so only the rest is added.
 
-## Combine groups
+Results are not an answer by themselves. `if order_checks(order):` raises an error, so that a forgotten `all` does not go unnoticed.
 
-A group is a check too, so groups can be nested. The profiler treats a nested group as one check. Profile it separately to order its own checks.
+## Nest checks
+
+`any_of` and `all_of` combine checks into one that you can use inside others. A profile treats it as one check. A plan looks inside and can run its parts at different moments.
 
 ```python
 --8<-- "tests/usage/test_orders.py:nested"
@@ -77,6 +79,7 @@ This matters most when checks share work, such as a value that the first check t
 
 ## When a new order does not help
 
-- Most inputs pass every check in an `all_of`: every check has to run.
+- Most inputs pass every check with `all`: every check has to run.
 - You need every failure for every rejected input.
+- The checks themselves take microseconds. The iterable adds about 4 µs per input with three checks.
 - The same check runs over many items. That is a different problem.

@@ -12,55 +12,13 @@ from typing import Any, Literal
 from predicate_profiler._checks import Group, cost_of, name_of
 from predicate_profiler._formula import Formula, Known, learn, names
 from predicate_profiler._report import duration, table
+from predicate_profiler._results import Checks, Decide, Results, describe_part
+from predicate_profiler._tree import Ask, Split, Test, Tree, Unseen
 
 Price = tuple[float, float]
 """What is minimised, then what breaks ties: time and cost, or cost and time."""
 
 MAX_STATES = 30_000
-
-
-@dataclass(frozen=True)
-class Test:
-    """A yes/no question about a property of the input."""
-
-    __test__ = False  # not a test class for pytest
-
-    name: str
-    measure: Callable[[Any], Any]
-    is_threshold: bool
-    against: Any
-
-    def __call__(self, value: Any) -> bool:
-        return bool(value < self.against if self.is_threshold else value == self.against)
-
-    def condition(self, variable: str) -> str:
-        return f"{variable} {'<' if self.is_threshold else '=='} {self.against!r}"
-
-
-@dataclass(frozen=True)
-class Ask:
-    """Run a check, then continue depending on its result."""
-
-    check: int
-    passed: Tree
-    failed: Tree
-
-
-@dataclass(frozen=True)
-class Split:
-    """Continue depending on a property of the input."""
-
-    test: Test
-    yes: Tree
-    no: Tree
-
-
-@dataclass(frozen=True)
-class Unseen:
-    """No sample input got here: run what is left in the written order."""
-
-
-Tree = Ask | Split | Unseen | bool
 
 
 @dataclass
@@ -321,7 +279,7 @@ def _usage(formula: Formula, tree: Tree, rows: Sequence[Row]) -> Usage:
 
 @dataclass(frozen=True)
 class Plan:
-    """Which check to run next, given the results so far. Call it like the group."""
+    """Which check to run next, given the results so far. Use it like the checks."""
 
     group: Group
     formula: Formula
@@ -346,41 +304,25 @@ class Plan:
             before, after = self.current.seconds, self.expected.seconds
         return 1 - after / before if before else 0.0
 
-    def __call__(self, item: Any) -> bool:
-        tree, known = self.tree, self.formula.nothing_known
-        properties: dict[str, Any] = {}
-        while not isinstance(tree, bool):
-            if isinstance(tree, Ask):
-                result = bool(self.formula.checks[tree.check](item))
-                known = learn(known, tree.check, result)
-                tree = tree.passed if result else tree.failed
-            elif isinstance(tree, Split):
-                name = tree.test.name
-                if name not in properties:
-                    properties[name] = tree.test.measure(item)
-                tree = tree.yes if tree.test(properties[name]) else tree.no
-            else:
-                i = self.formula.root.open_checks(known)[0]
-                known = learn(known, i, bool(self.formula.checks[i](item)))
-                settled = self.formula.root.value(known)
-                if settled is not None:
-                    return settled
-        return tree
+    def __call__(self, item: Any) -> Results:
+        return Results(name_of(self.group), self.formula, self.tree, item)
 
     @property
     def source(self) -> str:
-        """The plan as a Python function, to review and paste into your code."""
+        """The plan as a Python generator, to review and paste into your code."""
         lines = [f"def {name_of(self.group)}(x):"]
-        self._write(self.tree, 1, frozenset(), lines)
+        self._write(self.tree, self.formula.nothing_known, 1, frozenset(), lines)
         return "\n".join(lines)
 
-    def _write(self, tree: Tree, depth: int, measured: frozenset[str], lines: list[str]) -> None:
+    def _write(
+        self, tree: Tree, known: Known, depth: int, measured: frozenset[str], lines: list[str]
+    ) -> None:
         pad = "    " * depth
-        if isinstance(tree, bool):
-            lines.append(f"{pad}return {tree}")
-        elif isinstance(tree, Unseen):
+        if isinstance(tree, Unseen):
             note = "" if tree is self.tree else "  # not seen in the sample"
-            lines.append(f"{pad}return {self.group!r}(x){note}")
+            for part in self.formula.root.parts:
+                if part.value(known) is None:
+                    lines.append(f"{pad}yield {describe_part(part.predicate)}(x){note}")
         elif isinstance(tree, Split):
             name = tree.test.name
             variable = _variable(tree.test)
@@ -389,20 +331,25 @@ class Plan:
                 function = function if function.isidentifier() else f"get_{name}"
                 lines.append(f"{pad}{variable} = {function}(x)")
             lines.append(f"{pad}if {tree.test.condition(variable)}:")
-            self._write(tree.yes, depth + 1, measured | {name}, lines)
-            self._write(tree.no, depth, measured | {name}, lines)
-        else:
-            call = f"{names(self.formula)[tree.check]}(x)"
-            if tree.passed is True and tree.failed is False:
-                lines.append(f"{pad}return {call}")
-            elif isinstance(tree.failed, bool):
-                lines.append(f"{pad}if not {call}:")
-                self._write(tree.failed, depth + 1, measured, lines)
-                self._write(tree.passed, depth, measured, lines)
-            else:
-                lines.append(f"{pad}if {call}:")
-                self._write(tree.passed, depth + 1, measured, lines)
-                self._write(tree.failed, depth, measured, lines)
+            self._write(tree.yes, known, depth + 1, measured | {name}, lines)
+            lines.append(f"{pad}else:")
+            self._write(tree.no, known, depth + 1, measured | {name}, lines)
+        elif isinstance(tree, Ask):
+            i, part = tree.check, self.formula.top_part[tree.check]
+            call = f"{names(self.formula)[i]}(x)"
+            if part.position == i:
+                # all and any stop by themselves, so only the path that goes on matters.
+                going_on = not self.group.decisive
+                lines.append(f"{pad}yield {call}")
+                rest = tree.passed if going_on else tree.failed
+                self._write(rest, learn(known, i, going_on), depth, measured, lines)
+                return
+            for result, rest in ((True, tree.passed), (False, tree.failed)):
+                after = learn(known, i, result)
+                lines.append(f"{pad}if {call}:" if result else f"{pad}else:")
+                if part.value(after) is not None:
+                    lines.append(f"{pad}    yield {part.value(after)}")
+                self._write(rest, after, depth + 1, measured, lines)
 
     def __str__(self) -> str:
         rows = [("mean per input", "current", "planned")]
@@ -428,7 +375,8 @@ class Plan:
 
 
 def plan(
-    group: Group,
+    decide: Decide,
+    checks: Checks,
     samples: Iterable[Any],
     *,
     split_by: Mapping[str, Callable[[Any], Any]] | None = None,
@@ -439,6 +387,8 @@ def plan(
 ) -> Plan:
     """Measure the checks on sample inputs and find the best check to run at each point.
 
+    `decide` is `all` or `any`, whichever you pass the results to.
+
     `split_by` names cheap properties of the input, such as `{"length": len}`. A
     property is only measured where the plan expects that to pay for itself.
 
@@ -446,6 +396,7 @@ def plan(
     on the other half, and only kept if it saves at least `min_gain` more.
     Every check runs on every sample, so checks must be read-only.
     """
+    group = checks.grouped(decide)
     formula = Formula(group)
     properties = dict(split_by or {})
     rng = random.Random(0)

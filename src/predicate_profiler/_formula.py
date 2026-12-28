@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from predicate_profiler._checks import Group, Predicate, dependencies_of, name_of
 
-Known = tuple[bool | None, ...]
+Known = Sequence[bool | None]
 """The result of each check so far, or None if it has not run."""
 
 
@@ -29,6 +29,13 @@ class Node:
             return self.decisive
         return None if None in values else not self.decisive
 
+    @property
+    def checks(self) -> list[int]:
+        """Every single check in it, in written order."""
+        if self.position >= 0:
+            return [self.position]
+        return [i for part in self.parts for i in part.checks]
+
     def open_checks(self, known: Known) -> list[int]:
         """Checks that can still change the result, in written order."""
         if self.value(known) is not None:
@@ -43,7 +50,7 @@ class Formula:
 
     def __init__(self, group: Group):
         self.checks: list[Predicate] = []
-        self.needs: list[list[tuple[Node, bool]]] = []
+        self.needs: list[list[Node]] = []
         self._paths: list[list[Node]] = []
         self.root = self._build(group)
         self._parents: dict[Predicate, Node] = {}
@@ -53,6 +60,8 @@ class Formula:
             raise ValueError("the same check appears twice")
         self.needs = [self._needs_of(path) for path in self._paths]
         self.nothing_known: Known = (None,) * len(self.checks)
+        self.top_part = [part for part in self.root.parts for _ in part.checks]
+        """For each check, the part directly below the root that it belongs to."""
 
     def _build(self, predicate: Predicate) -> Node:
         if isinstance(predicate, Group):
@@ -73,24 +82,23 @@ class Formula:
         for part in node.parts:
             self._index(part, [*above, node])
 
-    def _needs_of(self, path: list[Node]) -> list[tuple[Node, bool]]:
+    def _needs_of(self, path: list[Node]) -> list[Node]:
         needs = {}
         for node in path:
             for other in dependencies_of(node.predicate):
                 if other not in self._nodes or self._nodes[other] in path:
                     continue
-                parent = self._parents[other]
-                if parent not in path:
+                if self._parents[other] not in path:
                     raise ValueError(
                         f"{name_of(path[-1].predicate)} relies on {name_of(other)}, "
                         f"which is inside another group"
                     )
-                needs[other] = (self._nodes[other], not parent.decisive)
+                needs[other] = self._nodes[other]
         return list(needs.values())
 
     def is_ready(self, i: int, known: Known) -> bool:
-        """Whether everything check i relies on ran and allows it to run."""
-        return all(node.value(known) is wanted for node, wanted in self.needs[i])
+        """Whether everything check i relies on has passed."""
+        return all(node.value(known) for node in self.needs[i])
 
 
 def learn(known: Known, i: int, result: bool) -> Known:

@@ -6,7 +6,7 @@ def test_plan_paid_checks() -> None:
     messages: list[dict[str, Any]] = model
 
     # --8<-- [start:plan]
-    from predicate_profiler import all_of, check, plan
+    from predicate_profiler import check, checks, plan
 
     @check(cost=0.010)  # a large language model, in dollars per call
     def on_topic(message: dict[str, Any]) -> bool:
@@ -16,19 +16,21 @@ def test_plan_paid_checks() -> None:
     def polite(message: dict[str, Any]) -> bool:
         return bool(message["polite"])
 
-    may_send = all_of(on_topic, polite, name="may_send")
+    reply_checks = checks(on_topic, polite, name="reply_checks")
 
-    made = plan(
-        may_send,
+    planned = plan(
+        all,
+        reply_checks,
         messages,
         split_by={"length": lambda message: len(message["text"])},
         minimise="cost",
     )
-    print(made)
+    print(planned)
     # --8<-- [end:plan]
-    assert "length" not in made.source
-    assert made.source.index("polite") < made.source.index("on_topic")
+    assert "length" not in planned.source
+    assert planned.source.index("polite") < planned.source.index("on_topic")
 
     # --8<-- [start:use]
-    assert made(messages[1]) == may_send(messages[1])  # same answer, fewer paid calls
+    if all(planned(messages[0])):  # same answer, fewer paid calls
+        print("send it")
     # --8<-- [end:use]

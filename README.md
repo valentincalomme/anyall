@@ -2,7 +2,7 @@
 
 Explain your checks, and find the cheapest way to run them.
 
-`all` and `any` stop early, but run checks in the order you wrote them. They also do not say which checks failed. This package shows every check that failed, measures how checks relate, and plans which one to run next so that slow or paid checks run less often.
+`all` and `any` stop early, but run checks in the order you wrote them. They also do not say which checks failed. This package shows every check that failed, measures how checks relate, and plans which one to run next so that slow or paid checks run less often. You keep using `all` and `any`: `all(order_checks(order))`.
 
 This is a prototype, and the name is a placeholder. Start with [docs/index.md](docs/index.md), or see the [measured results](docs/results.md).
 

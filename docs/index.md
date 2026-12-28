@@ -4,7 +4,7 @@ Real code often has to check several things at once: is this order valid, may th
 
 With this package you define your checks once, and then:
 
-- **run** them, with the same answer as `all` and `any`
+- **run** them with `all` or `any`, one by one, only as far as needed
 - **explain** the answer: every check that failed, not only the first
 - **profile** them: how long each takes, how often it fails, and how the checks relate
 - **plan** them: which check to run next, given what is already known
@@ -14,7 +14,7 @@ With this package you define your checks once, and then:
 
 ## Define your checks once
 
-A check is a function that takes one input. `all_of` combines checks like `all`, and `any_of` like `any`. The result is a function that runs the checks in the order you wrote.
+A check is a function that takes one input. Calling `checks(...)` with an input gives an iterable of results for `all` or `any`. Each check only runs when its result is asked for.
 
 ```python
 --8<-- "tests/usage/test_orders.py:define"
@@ -22,13 +22,15 @@ A check is a function that takes one input. `all_of` combines checks like `all`,
 
 ## Explain an answer
 
-Normal calls stop as soon as the answer is known. `explain` runs everything.
+`all` stops at the first failure. `explain` runs the checks that are left and shows every result. No check runs twice.
 
 ```python
 --8<-- "tests/usage/test_explaining.py:explain"
 ```
 
 ## Ask for a better order
+
+Say whether you use `all` or `any`, because the best order for one is often a bad order for the other.
 
 ```python
 --8<-- "tests/usage/test_orders.py:profile"
@@ -37,17 +39,21 @@ Normal calls stop as soon as the answer is known. `explain` runs everything.
 With these 100 orders, the report looks like this:
 
 ```text
-is_valid: all_of, 3 checks, 100 samples
+order_checks: 3 checks for all, 100 samples
 
 check             mean  fails  time/fails
-has_lines      0.53 µs  20.0%     2.64 µs
-in_stock       1.08 ms  40.0%     2.71 ms
-address_valid  4.09 ms   0.0%       never
+has_lines      0.79 µs  20.0%     3.93 µs
+in_stock       1.09 ms  40.0%     2.73 ms
+address_valid  4.10 ms   0.0%       never
 
-current order  4.14 ms
+current order  4.16 ms
 best order     2.51 ms  (40% less time)
 
-suggested: all_of(has_lines, in_stock, address_valid)
+suggested: checks(has_lines, in_stock, address_valid)
+
+related checks
+  when in_stock fails, has_lines fails 0% of the time (20% overall, 40 inputs)
+  when in_stock passes, has_lines fails 33% of the time (20% overall, 60 inputs)
 ```
 
 The package never changes the order by itself. You copy the suggested line into your code, so the change shows up in review like any other.

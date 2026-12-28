@@ -8,10 +8,10 @@ These checks sleep for a fixed time and fail at a set rate. The order was sugges
 
 | Scenario | Predicted time per input | Measured time per input | Predicted saving | Measured saving |
 | --- | --- | --- | --- | --- |
-| `all_of`, a cheap check that often fails comes last | 5.28 to 3.80 ms | 5.36 to 3.84 ms | 28% | 28% |
-| `any_of`, the slowest check comes first | 3.50 to 1.58 ms | 3.52 to 1.53 ms | 55% | 57% |
-| `all_of`, almost nothing fails | 5.53 to 5.46 ms | 5.57 to 5.52 ms | 1% | 1% |
-| `all_of`, failures overlap | 3.94 ms, no change | 3.96 and 3.91 ms | 0% | 1% (same order twice, so this is noise) |
+| `all`, a cheap check that often fails comes last | 5.26 to 3.78 ms | 5.37 to 3.85 ms | 28% | 28% |
+| `any`, the slowest check comes first | 3.49 to 1.58 ms | 3.53 to 1.53 ms | 55% | 56% |
+| `all`, almost nothing fails | 5.52 to 5.44 ms | 5.57 to 5.52 ms | 1% | 1% |
+| `all`, failures overlap | 3.93 ms, no change | 3.97 and 3.91 ms | 0% | 1% (same order twice, so this is noise) |
 
 When almost every input passes, every check has to run, so no order helps.
 
@@ -21,8 +21,8 @@ This case uses four published quality filters from [datatrove](https://github.co
 
 | Filters | Current order | Suggested order | Predicted saving | Measured saving |
 | --- | --- | --- | --- | --- |
-| All four | 14.9 ms per page | 3.2 ms per page | 85% | 78% |
-| Without the FineWeb filter | 13.8 to 14.4 ms per page | no change | 0% | none, the order is the same |
+| All four | 14.7 ms per page | 3.2 ms per page | 84% | 78% |
+| Without the FineWeb filter | 13.9 to 14.0 ms per page | no change | 0% | none, the order is the same |
 
 Both orders kept the same number of pages. Almost all of the gain comes from moving one filter: the FineWeb filter is by far the cheapest, rejects 92% of these pages and came last.
 
@@ -35,10 +35,10 @@ Both orders kept the same number of pages. Almost all of the gain comes from mov
 
 | Filters | Written order | Best order | Plan with properties |
 | --- | --- | --- | --- |
-| All four | 15.0 ms | 3.1 ms | 3.1 ms, the same order |
-| Without the FineWeb filter | 13.9 ms | 13.8 ms, the written order | 13.7 ms |
+| All four | 14.5 ms | 3.0 ms | 3.0 ms, the same order |
+| Without the FineWeb filter | 14.2 ms | 14.0 ms, the written order | 14.0 ms |
 
-In the second row the plan expected 3% less time by splitting on both properties. The measured difference is 1%, no more than between two runs of the same order. This is why a plan with properties has to be at least 5% better before it is chosen. The benchmark turns that rule off to show what happens without it.
+In the second row the plan expected 3% less time by splitting on both properties. The measured difference is 1%, the same as between two runs of the written order. This is why a plan with properties has to be at least 5% better before it is chosen. The benchmark turns that rule off to show what happens without it.
 
 **Simulated paid checks: a further 9%.** This made-up case was built to suit plans: long and short messages fail for different reasons, and two of the four checks are expensive. The plan was made from 2,000 messages, and every call was counted on 20,000 others. Costs are in made-up units.
 
@@ -48,11 +48,30 @@ In the second row the plan expected 3% less time by splitting on both properties
 | Plan without properties | 0.818 | 0.825 | 26% |
 | Plan with length | 0.742 | 0.753 | 33% |
 
-Finding a good order brings most of the gain. Properties add to it only when different inputs fail for different reasons.
+Finding a good order brings most of the gain.
+
+## When a split on a property pays off
+
+A split helps only if the property predicts a different best order. If run times and results are about the same for all inputs, there is nothing to gain. Different run times alone are not enough either: the order has to change, and enough inputs have to fail for the order to matter.
+
+This was tested with two simulated checks and two equally common kinds of input. Each plan was made from 1,000 inputs and timed on 2,000 others.
+
+| What differs between the kinds | Did the plan split? | Best single order | Plan | Extra saving |
+| --- | --- | --- | --- | --- |
+| Nothing | no | 1.97 ms | 1.97 ms | none |
+| Run times, but the best order stays the same | no | 2.42 ms | 2.43 ms | none |
+| Run times, and the best order changes; each check fails 30% | no | 2.89 ms | 2.89 ms | none |
+| Run times, and the best order changes; each check fails 70% | yes | 1.96 ms | 1.64 ms | 16% |
+| Results, and the best order changes | yes | 1.92 ms | 1.66 ms | 14% |
+| Both, and the best order changes | yes | 2.28 ms | 1.92 ms | 16% |
 
 ## Where the prediction is off
 
-The four filters share work: three of them split the page into words, and the first to do so caches the result for the others. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 85% and 78%. When checks share work, trust [`compare`](reference.md#compare) over the prediction.
+The four filters share work: three of them split the page into words, and the first to do so caches the result for the others. A check then costs more when it runs first, which recorded durations cannot show. That is the likely cause of the gap between 84% and 78%. When checks share work, trust [`compare`](reference.md#compare) over the prediction.
+
+## What the iterable costs
+
+With three checks that do almost nothing, `all(small_checks(x))` takes about 4 µs per input, against 0.1 µs for `one(x) and two(x) and three(x)`. That does not matter for checks that take a millisecond. For checks that only compare values, plain Python is faster.
 
 ## Run it yourself
 

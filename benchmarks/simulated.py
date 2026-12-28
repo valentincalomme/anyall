@@ -11,7 +11,7 @@ import random
 import sys
 from time import sleep
 
-from predicate_profiler import all_of, any_of, check, compare, profile
+from predicate_profiler import check, checks, compare, profile
 
 PROFILED, FRESH = 1500, 6000
 
@@ -60,16 +60,19 @@ def access_checks():
 
 SCENARIOS = {
     "many rejections": (
-        all_of(*order_checks()),
+        all,
+        checks(*order_checks()),
         independent(schema_ok=0.05, customer_exists=0.01, address_valid=0.02, in_stock=0.35),
     ),
-    "overlapping failures": (all_of(*order_checks()), overlapping),
+    "overlapping failures": (all, checks(*order_checks()), overlapping),
     "few rejections": (
-        all_of(*order_checks()),
+        all,
+        checks(*order_checks()),
         independent(schema_ok=0.01, customer_exists=0.01, address_valid=0.01, in_stock=0.02),
     ),
-    "any_of": (
-        any_of(*access_checks()),
+    "any": (
+        any,
+        checks(*access_checks()),
         independent(shared_with_team=0.6, is_public=0.7, is_owner=0.5),
     ),
 }
@@ -78,12 +81,14 @@ SCENARIOS = {
 def main():
     results = []
     for name in sys.argv[1:] or SCENARIOS:
-        group, make = SCENARIOS[name]
+        decide, group, make = SCENARIOS[name]
         rng = random.Random(0)
-        result = profile(group, [make(rng) for _ in range(PROFILED)])
+        result = profile(decide, group, [make(rng) for _ in range(PROFILED)])
         fresh = [make(rng) for _ in range(FRESH)]
-        assert [group(x) for x in fresh[:200]] == [result.best(x) for x in fresh[:200]]
-        timed = compare(group, result.best, fresh)
+        assert [decide(group(x)) for x in fresh[:200]] == [
+            decide(result.best(x)) for x in fresh[:200]
+        ]
+        timed = compare(decide, group, result.best, fresh)
         print(f"--- {name}\n{result}\n", file=sys.stderr)
         results.append(
             {

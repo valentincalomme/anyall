@@ -25,9 +25,9 @@ def main():
     pages = read(path, SAMPLES + FRESH)
     group = group_of([name for name in FILTERS if name not in left_out])
     for page in pages[-200:]:
-        group(page)
-    order = plan(group, pages[:SAMPLES], min_gain=0)
-    tree = plan(group, pages[:SAMPLES], split_by=PROPERTIES, min_gain=0)
+        all(group(page))
+    order = plan(all, group, pages[:SAMPLES], min_gain=0)
+    tree = plan(all, group, pages[:SAMPLES], split_by=PROPERTIES, min_gain=0)
     versions = {"written order": group, "best order": order, "tree": tree}
     spent = dict.fromkeys(versions, 0.0)
     for page in pages[SAMPLES:]:
@@ -35,7 +35,7 @@ def main():
         for name, version in versions.items():
             split_into_parts.cache_clear()
             start = perf_counter()
-            answers.add(version(page))
+            answers.add(all(version(page)))
             spent[name] += perf_counter() - start
         assert len(answers) == 1
     print(order, tree, sep="\n\n", file=sys.stderr)

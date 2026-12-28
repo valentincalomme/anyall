@@ -1,44 +1,60 @@
 # Reference
 
+## `checks`
+
+`checks(*parts, name=None)`
+
+Defines checks once, in the order to run them, and returns `Checks`. `name` is shown in reports.
+
+## `Checks`
+
+Call it with an input to get `Results`. `parts` holds the checks in order.
+
+## `Results`
+
+An iterable with `True` or `False` for each check. Pass it to `all` or `any`. A check runs when its result is asked for, and never twice. A check that raises an error raises it here too. Printing the results shows what ran so far, without running anything.
+
+`explain()` runs the checks that are left and returns an `Explanation`.
+
+## `Explanation`
+
+What each check returned. Print it to see everything.
+
+| Attribute | Meaning |
+| --- | --- |
+| `failed` | names of the checks that failed or raised an error |
+| `parts` | an `Explanation` for each check, and for each part of a nested check |
+| `name` | name of the check |
+| `passed` | `True`, `False`, or `None` if it did not run or raised an error |
+| `error` | the error it raised, if any |
+
 ## `check`
 
 `@check` or `@check(after=other, cost=0.0)`
 
-Marks a function as a check. The function itself is returned unchanged. `after` takes one check or several that must have run without settling the answer before this one may run. `cost` is what one call costs, for plans that minimise cost. Functions that need neither work without the decorator.
-
-## `all_of`
-
-`all_of(*checks, name=None)`
-
-Returns a `Group` that is true if every check passes, and stops at the first that fails. `name` is shown in reports.
+Adds details to a check. The function itself is returned unchanged. `after` takes one check or several that must have passed before this one may run. `cost` is what one call costs, for plans that minimise cost. Functions that need neither work without the decorator.
 
 ## `any_of`
 
 `any_of(*checks, name=None)`
 
-Returns a `Group` that is true if at least one check passes, and stops at the first that does.
+One check that passes if any part passes. Use it inside `checks` or `all_of`.
+
+## `all_of`
+
+`all_of(*checks, name=None)`
+
+One check that passes if every part passes. Use it inside `checks` or `any_of`.
 
 ## `Group`
 
-Checks combined by `all_of` or `any_of`. Call it with an input to get `True` or `False`. `checks` holds the checks in order. `explain(item)` runs every check and returns an `Explanation`.
-
-## `Explanation`
-
-The result of a group for one input, with that of each part. It is true if the group passed. Print it to see everything.
-
-| Attribute | Meaning |
-| --- | --- |
-| `name` | name of the check or group |
-| `passed` | `True`, `False`, or `None` if it did not run or raised an error |
-| `error` | the error it raised, if any |
-| `parts` | an `Explanation` for each part of a group |
-| `failed` | names of the checks that failed or raised an error |
+What `any_of` and `all_of` return. Call it with an input to get `True` or `False`. `checks` holds its parts in order.
 
 ## `profile`
 
-`profile(group, samples)`
+`profile(decide, checks, samples)`
 
-Runs every check on every input and returns a `Profile`. A check is skipped on inputs where a check it relies on settled the answer.
+`decide` is `all` or `any`, whichever you use with these checks. Runs every check on every input and returns a `Profile`. A check is skipped on inputs where a check it relies on did not pass.
 
 ## `Profile`
 
@@ -46,7 +62,7 @@ Print it for the report.
 
 | Attribute | Meaning |
 | --- | --- |
-| `best` | the same checks as a `Group` in the suggested order |
+| `best` | the same checks as `Checks` in the suggested order |
 | `current_seconds` | predicted mean time per input in the current order |
 | `best_seconds` | predicted mean time per input in the suggested order |
 | `saving` | share of the current time that the suggested order avoids, from 0 to 1 |
@@ -81,7 +97,7 @@ How the result of one check changes what to expect of another.
 
 ## `plan`
 
-`plan(group, samples, split_by=None, minimise="time", max_splits=2, min_samples=30, min_gain=0.05)`
+`plan(decide, checks, samples, split_by=None, minimise="time", max_splits=2, min_samples=30, min_gain=0.05)`
 
 Runs every check on every input and returns a `Plan`.
 
@@ -95,11 +111,11 @@ Runs every check on every input and returns a `Plan`.
 
 ## `Plan`
 
-Call it like the group. Print it for the report.
+Use it like `Checks`. Print it for the report.
 
 | Attribute | Meaning |
 | --- | --- |
-| `source` | the plan as a Python function |
+| `source` | the plan as a Python generator |
 | `saving` | share of the current time or cost that it is expected to avoid |
 | `current` | the `Usage` of the written order |
 | `expected` | the `Usage` of the plan, on the same inputs |
@@ -111,10 +127,10 @@ Means per input: `seconds`, `cost`, and `runs` with the number of runs of each c
 
 ## `compare`
 
-`compare(current, other, samples)`
+`compare(decide, current, other, samples)`
 
-Times two groups or plans as they run in production and returns a `Comparison`. Each input goes to one of the two in turn, so it needs at least two inputs.
+Times two `Checks` or plans as they run in production and returns a `Comparison`. Each input goes to one of the two in turn, so it needs at least two inputs.
 
 ## `Comparison`
 
-`current_seconds` and `other_seconds` are the measured mean times per input. `saving` is the share of the current time that the other group avoids, and is negative if it is slower.
+`current_seconds` and `other_seconds` are the measured mean times per input. `saving` is the share of the current time that the other version avoids, and is negative if it is slower.

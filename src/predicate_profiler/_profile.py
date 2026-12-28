@@ -9,8 +9,10 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Any
 
-from predicate_profiler._checks import Group, Predicate, dependencies_of, name_of
+from predicate_profiler._checks import Group, dependencies_of, name_of
+from predicate_profiler._plan import Plan
 from predicate_profiler._report import duration, table
+from predicate_profiler._results import Checks, Decide, decisive_result
 
 UNDECIDED, DECIDED, RAISED, SKIPPED = range(4)
 
@@ -230,7 +232,7 @@ def _greedy(size: int, step: Step) -> tuple[int, ...] | None:
 
 @dataclass(frozen=True)
 class Profile:
-    """A suggested order for a group of checks, with the numbers behind it."""
+    """A suggested order for checks, with the numbers behind it."""
 
     recording: Recording
     order: tuple[int, ...]
@@ -261,11 +263,10 @@ class Profile:
         return self.recording.relations()
 
     @property
-    def best(self) -> Group:
+    def best(self) -> Checks:
         """The same checks in the suggested order."""
         group = self.recording.group
-        checks = tuple(group.checks[i] for i in self.order)
-        return Group(checks, decisive=group.decisive, name=group.__name__)
+        return Checks([group.checks[i] for i in self.order], group.__name__)
 
     def __str__(self) -> str:
         return _report(self)
@@ -314,14 +315,14 @@ def _shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
 
 @dataclass(frozen=True)
 class Comparison:
-    """Measured mean seconds per input for two groups."""
+    """Measured mean seconds per input for two versions of the same checks."""
 
     current_seconds: float
     other_seconds: float
 
     @property
     def saving(self) -> float:
-        """Share of the current time that the other group avoids. Negative if slower."""
+        """Share of the current time that the other version avoids. Negative if slower."""
         return 1 - self.other_seconds / self.current_seconds if self.current_seconds else 0.0
 
     def __str__(self) -> str:
@@ -332,32 +333,38 @@ class Comparison:
         )
 
 
-def compare(current: Predicate, other: Predicate, samples: Iterable[Any]) -> Comparison:
-    """Time two groups or plans as they run in production, stopping early.
+def compare(
+    decide: Decide, current: Checks | Plan, other: Checks | Plan, samples: Iterable[Any]
+) -> Comparison:
+    """Time two orders or plans as they run in production, stopping early.
 
     Each input goes to only one of the two, in turn, so that neither profits
     from work the other has already done for the same input.
     """
-    groups = (current, other)
+    decisive_result(decide)  # refuses anything but all and any
+    versions = (current, other)
     seconds, runs = [0.0, 0.0], [0, 0]
     for position, item in enumerate(samples):
         turn = position % 2
         start = perf_counter()
-        groups[turn](item)
+        decide(versions[turn](item))
         seconds[turn] += perf_counter() - start
         runs[turn] += 1
     if 0 in runs:
-        raise ValueError("comparing two groups takes at least two inputs")
+        raise ValueError("a comparison takes at least two inputs")
     return Comparison(seconds[0] / runs[0], seconds[1] / runs[1])
 
 
-def profile(group: Group, samples: Iterable[Any]) -> Profile:
+def profile(decide: Decide, checks: Checks, samples: Iterable[Any]) -> Profile:
     """Measure the checks on sample inputs and suggest their fastest order.
+
+    `decide` is `all` or `any`, whichever you pass the results to. The best order
+    for one is often a bad order for the other.
 
     Every check runs, so they must be read-only, and each one that calls a
     database or an API will do so once per sample.
     """
-    recording = record(group, samples)
+    recording = record(checks.grouped(decide), samples)
     return Profile(recording, recording.best_order())
 
 
@@ -370,7 +377,8 @@ def _report(result: Profile) -> str:
         rank = duration(s.rank) if s.decided else "never"
         rows.append((s.name, duration(s.mean), f"{s.rate:.1%}", rank))
     lines = [
-        f"{group.__name__}: {group.kind}, {len(stats)} checks, {recording.samples:,} samples",
+        f"{group.__name__}: {len(stats)} checks for {'any' if group.decisive else 'all'}, "
+        f"{recording.samples:,} samples",
         "",
         *table(rows),
         "",

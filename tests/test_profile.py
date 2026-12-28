@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from predicate_profiler import Group, _profile, all_of, any_of, check, compare, profile
+from predicate_profiler import _profile, all_of, check, checks, compare, profile
 from predicate_profiler._checks import Predicate
 from predicate_profiler._profile import DECIDED, RAISED, SKIPPED, UNDECIDED, Recording
 
@@ -144,7 +144,7 @@ def test_profile_runs_every_check_but_not_past_a_failed_dependency() -> None:
         seen.append(("truthy", x))
         return bool(x)
 
-    profile(all_of(is_int, positive, truthy), ["a", 0])
+    profile(all, checks(is_int, positive, truthy), ["a", 0])
     assert sorted(seen, key=str) == [
         ("is_int", "a"),
         ("is_int", 0),
@@ -183,7 +183,7 @@ def test_compare_gives_each_input_to_one_group() -> None:
         seen.append(("fast", x))
         return True
 
-    result = compare(all_of(slow), all_of(fast), range(4))
+    result = compare(all, checks(slow), checks(fast), range(4))
     assert seen == [("slow", 0), ("fast", 1), ("slow", 2), ("fast", 3)]
     assert result.saving > 0.5
     assert "less time" in str(result)
@@ -191,7 +191,7 @@ def test_compare_gives_each_input_to_one_group() -> None:
 
 def test_compare_needs_two_inputs() -> None:
     with pytest.raises(ValueError, match="at least two"):
-        compare(all_of(), all_of(), [1])
+        compare(all, checks(), checks(), [1])
 
 
 def test_suggested_group_gives_the_same_answers() -> None:
@@ -202,23 +202,23 @@ def test_suggested_group_gives_the_same_answers() -> None:
     def fast_often_decides(x: int) -> bool:
         return x % 2 == 0
 
-    group: Group = any_of(slow_never_decides, fast_often_decides, name="either")
-    result = profile(group, range(20))
-    assert result.best.checks == (fast_often_decides, slow_never_decides)
+    group = checks(slow_never_decides, fast_often_decides, name="either")
+    result = profile(any, group, range(20))
+    assert result.best.parts == (fast_often_decides, slow_never_decides)
     assert 0.3 < result.saving < 0.7
-    assert [group(x) for x in range(20)] == [result.best(x) for x in range(20)]
-    assert "suggested: any_of(fast_often_decides, slow_never_decides)" in str(result)
+    assert [any(group(x)) for x in range(20)] == [any(result.best(x)) for x in range(20)]
+    assert "suggested: checks(fast_often_decides, slow_never_decides)" in str(result)
 
 
 def test_report_mentions_errors() -> None:
     def broken(x: int) -> bool:
         raise RuntimeError
 
-    assert "broken raised an error on 3 of 3 inputs" in str(profile(all_of(broken), range(3)))
+    assert "broken raised an error on 3 of 3 inputs" in str(profile(all, checks(broken), range(3)))
 
 
 def test_no_samples() -> None:
-    result = profile(all_of(*make_checks(2)), [])
+    result = profile(all, checks(*make_checks(2)), [])
     assert result.saving == 0
     assert "the current one" in str(result)
 
@@ -242,3 +242,8 @@ def test_independent_checks_have_no_relations() -> None:
             [DECIDED if i % 2 else UNDECIDED, DECIDED if i % 4 < 2 else UNDECIDED], [1, 1]
         )
     assert recording.relations() == []
+
+
+def test_refuses_anything_but_all_and_any() -> None:
+    with pytest.raises(TypeError, match="builtin all or any"):
+        profile(sum, checks(), [])  # type: ignore[arg-type]

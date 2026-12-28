@@ -141,4 +141,4 @@ Collect the checks once and show all of them when the test fails, as in [Explain
 - **One check over many items**, such as `all(is_valid(item) for item in items)`. The order of the items matters there, not the order of the checks.
 
 !!! warning "Checks that use await"
-    `checks` cannot run `async` functions. Do not pass one: it is never awaited, and it counts as passed.
+    `checks` cannot run `async` functions, and raises an error if you pass one. Leave these conditions as they are for now.

@@ -18,7 +18,7 @@ fix:
     uv run ruff format .
 
 typecheck:
-    uv run mypy
+    uv run ty check
 
 test *args:
     uv run pytest {{ args }}

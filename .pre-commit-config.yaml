@@ -1,4 +1,4 @@
-# Git hooks, for prek or pre-commit: `prek install`. They call the same recipes as CI.
+# Git hooks, run by prek: `prek install --prepare-hooks`. They call the same recipes as CI.
 default_install_hook_types: [pre-commit, pre-push]
 
 repos:
@@ -11,7 +11,7 @@ repos:
         types_or: [python, pyi]
         pass_filenames: false
       - id: typecheck
-        name: mypy
+        name: ty
         entry: just typecheck
         language: system
         types: [python]

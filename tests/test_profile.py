@@ -248,4 +248,4 @@ def test_independent_checks_have_no_relations() -> None:
 
 def test_refuses_anything_but_all_and_any() -> None:
     with pytest.raises(TypeError, match="builtin all or any"):
-        profile(sum, checks(), [])  # type: ignore[arg-type]
+        profile(sum, checks(), [])  # ty: ignore[invalid-argument-type]

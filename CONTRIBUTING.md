@@ -6,8 +6,8 @@ The tools are declared in `mise.toml`: uv, just and prek. With mise, `mise insta
 
 ```sh
 uv sync
-prek install     # git hooks: lint on commit, types and tests on push
-just             # lint, types and tests
+prek install --prepare-hooks   # git hooks: lint on commit, types and tests on push
+just                           # lint, types and tests
 ```
 
 ## Commands
@@ -16,7 +16,7 @@ Every command is a just recipe. The git hooks and CI run the same recipes, so a 
 
 | Recipe | What it does |
 | --- | --- |
-| `just` / `just check` | ruff, mypy and pytest |
+| `just` / `just check` | ruff, ty and pytest |
 | `just ci` | everything CI runs: also the coverage, the docs site, the workflow linters and the package |
 | `just fix` | let ruff fix what it can |
 | `just test -k plan` | pytest, with any arguments |

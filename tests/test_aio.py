@@ -13,6 +13,7 @@ from anyall import (
     some,
 )
 from anyall._aioplan import Row, Stages, _options, _raises, _replay
+from anyall._checks import name_of
 
 Item = dict[str, Any]
 AsyncCheck = Callable[[Item], Coroutine[Any, Any, bool]]
@@ -175,7 +176,7 @@ def test_limits_decide_between_waiting_and_calling() -> None:
     assert len(fastest.best.stages) == 1
     frugal = asyncio.run(aio.plan(all, three, orders(100), calls=1.8))
     assert frugal.after.calls <= 1.8
-    assert frugal.best.stages[0][0].__name__ == "c"
+    assert name_of(frugal.best.stages[0][0]) == "c"
     pairs = asyncio.run(aio.plan(all, three, orders(100), parallel=2))
     assert max(len(stage) for stage in pairs.best.stages) == 2
     with pytest.raises(ValueError, match="the least is"):

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import selectors
+from collections.abc import Callable
+from concurrent.futures import Executor
 from selectors import SelectorKey
 from typing import Any
 
@@ -56,8 +58,10 @@ class _Loop(asyncio.SelectorEventLoop):
     def time(self) -> float:
         return self._clock.now
 
-    def run_in_executor(self, *args: Any) -> asyncio.Future[Any]:  # type: ignore[override]
-        future = super().run_in_executor(*args)
+    def run_in_executor(
+        self, executor: Executor | None, func: Callable[..., Any], *args: Any
+    ) -> asyncio.Future[Any]:
+        future = super().run_in_executor(executor, func, *args)
         self._waiting.threads += 1
         future.add_done_callback(self._thread_is_done)
         return future

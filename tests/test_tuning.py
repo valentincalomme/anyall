@@ -1,5 +1,6 @@
 import random
 import time
+from collections.abc import Iterable
 from itertools import product
 from typing import Any
 
@@ -26,7 +27,7 @@ def rows(count: int, seed: int = 0, **pass_rates: float) -> list[dict[str, bool]
     return [{n: rng.random() < rate for n, rate in pass_rates.items()} for _ in range(count)]
 
 
-def feed(tuned: Any, samples: list[dict[str, bool]], decide: Any = all) -> None:
+def feed(tuned: Any, samples: Iterable[Any], decide: Any = all) -> None:
     tuned.random.seed(1)
     for item in samples:
         decide(tuned(item))
@@ -64,7 +65,7 @@ def test_can_minimise_time() -> None:
         return x % 2 == 0
 
     tuned = tune(all, checks(slow, quick), explore=0.5)
-    feed(tuned, range(1500))  # type: ignore[arg-type]
+    feed(tuned, range(1500))
     assert in_use(tuned) == ["quick", "slow"]
     assert "in use: checks(quick, slow)" in str(tuned.info())
 
@@ -127,7 +128,7 @@ def test_an_order_that_raises_new_errors_is_dropped() -> None:
     tuned = tune(all, checks(present, positive), explore=0.3, minimise="cost")
     tuned.order = (1, 0)
     item = {"present": False, "positive": "error"}
-    feed(tuned, [item, {"present": True, "positive": False}] * 1500)  # type: ignore[list-item]
+    feed(tuned, [item, {"present": True, "positive": False}] * 1500)
     assert in_use(tuned) == ["present", "positive"]
 
 
@@ -155,7 +156,7 @@ def test_exploring_stays_within_its_limit(explore: float) -> None:
 
     tuned = tune(all, checks(cheap, paid), explore=explore, minimise="cost")
     inputs = 40_000
-    feed(tuned, range(inputs))  # type: ignore[arg-type]
+    feed(tuned, range(inputs))
     usual = inputs + 100 * inputs / 10
     extra = (calls["cheap"] + 100 * calls["paid"]) / usual - 1
     assert 0 < extra < explore * 1.5

@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from anyall import Checks, check, checks, every, plan, profile, some
-from anyall._checks import Predicate
+from anyall._checks import Predicate, name_of
 
 Item = dict[str, Any]
 
@@ -61,7 +61,7 @@ def size(item: Item) -> int:
 def test_a_plan_always_gives_the_same_answer(seed: int) -> None:
     group, _ = nested()
     made = plan(all, group, make_items(seed, 60), split={"size": size}, minimise="cost", smallest=5)
-    scope: dict[str, Any] = {p.__name__: p for p in made.formula.checks}
+    scope: dict[str, Any] = {name_of(p): p for p in made.formula.checks}
     scope |= {"size": size, "some": some}
     exec(made.source, scope)
     for item in make_items(seed + 100, 300):  # includes combinations the plan never saw
@@ -170,7 +170,7 @@ def test_a_plan_for_any_gives_the_same_answer() -> None:
     a, b, c = (fake(name, cost) for name, cost in (("a", 20.0), ("b", 1.0), ("c", 3.0)))
     parts = checks(a, every(b, c), name="either")
     made = plan(any, parts, make_items(0, 200), split={"size": size}, minimise="cost")
-    scope: dict[str, Any] = {p.__name__: p for p in made.formula.checks}
+    scope: dict[str, Any] = {name_of(p): p for p in made.formula.checks}
     exec(made.source, scope | {"size": size}, scope)
     assert made.saving > 0
     for item in make_items(9, 200):

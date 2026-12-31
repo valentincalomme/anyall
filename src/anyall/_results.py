@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn
@@ -137,8 +138,14 @@ class Results:
             self._run(i)
         return self._describe()
 
-    def __repr__(self) -> str:
+    def __str__(self) -> str:
         return str(self._describe())
+
+    def __repr__(self) -> str:
+        # Short, because pytest adds it to the message of `assert all(results), ...`.
+        counts = Counter(part.status for part in self._describe().parts)
+        found = ", ".join(f"{count} {status}" for status, count in counts.items())
+        return f"<results of {self._name}: {found or 'no checks'}>"
 
     def _describe(self) -> Explanation:
         def describe(node: Node) -> Explanation:

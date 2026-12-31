@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable, Iterable
+from pathlib import Path
+from types import FunctionType
 from typing import Any, TypeVar, overload
 
 Predicate = Callable[[Any], Any]
@@ -47,7 +49,12 @@ def check(
 
 
 def name_of(predicate: Predicate) -> str:
-    return getattr(predicate, "__name__", None) or repr(predicate)
+    """How results show a check. For a lambda, that is where it was written."""
+    name = getattr(predicate, "__name__", None) or repr(predicate)
+    if name == "<lambda>" and isinstance(predicate, FunctionType):
+        code = predicate.__code__
+        return f"<lambda> at {Path(code.co_filename).name}:{code.co_firstlineno}"
+    return name
 
 
 def passes(predicate: Predicate, item: Any) -> bool:

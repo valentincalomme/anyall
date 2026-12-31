@@ -73,7 +73,8 @@ def test_shows_every_failure_not_only_the_first() -> None:
 def test_showing_the_results_runs_nothing() -> None:
     results = number_checks(-3)
     assert not all(results)
-    assert "skipped  shape" in repr(results)
+    assert "skipped  shape" in str(results)
+    assert repr(results) == "<results of checks: 1 passed, 1 failed, 1 skipped>"
 
 
 def test_a_check_does_not_run_without_what_it_relies_on() -> None:
@@ -156,3 +157,15 @@ def test_an_async_check_in_disguise_never_counts_as_a_pass(group: Callable[..., 
     hidden = group(lambda x: is_reachable(x))
     with pytest.raises(TypeError, match=r"async; use aio\.checks"):
         all(hidden(1)) if group is checks else hidden(1)
+
+
+def test_a_lambda_is_shown_by_its_place_in_the_code() -> None:
+    """Lambdas have no name of their own, and several of them would look the same."""
+    first = checks(
+        lambda x: x > 0,
+        lambda x: x > 5,
+    )(3).explain()
+    names = [part.name for part in first.parts]
+    assert all(name.startswith("<lambda> at test_results.py:") for name in names), names
+    assert first.failed == names[1:]
+    assert len(set(names)) == 2, names

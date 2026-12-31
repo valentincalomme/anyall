@@ -21,6 +21,9 @@ These are changes since the trial version 0.1.0rc0.
 - `explain()` no longer changes what `all` or `any` gives afterwards. If a check raises an error before the answer is known, that error is raised, also when a later check would have settled it.
 - A check that raised an error does not run again on the same results. Its error is raised again.
 - An async check that `checks` could not recognise, such as a `lambda` that returns a coroutine, raises a `TypeError`. It used to count as a pass.
+- In a failed test, pytest shows an explanation once instead of twice, because results have a short `repr`.
+- A `lambda` is shown with its file and line, so that several of them can be told apart.
+- `profile` warns when another order saves less than `checks` itself adds.
 
 ### Experimental
 

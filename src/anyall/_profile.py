@@ -45,6 +45,12 @@ class CheckStats:
         return self.seconds / self.decided if self.decided else float("inf")
 
 
+OVERHEAD = 5e-6
+"""Seconds per input that `checks` adds to a plain expression, for a few checks.
+
+`benchmarks/overhead.py` measures it. It only decides whether the report gives a warning.
+"""
+
 MAX_RELATIONS = 5
 """How many relations the report shows."""
 
@@ -488,6 +494,11 @@ def _report(result: Profile) -> str:
     else:
         lines.append(f"best order     {duration(result.after)}  ({result.saving:.0%} less time)")
         lines += ["", f"suggested: {result.best!r}"]
+        if result.before - result.after < OVERHEAD:
+            lines.append(
+                "note: this saves less than the few microseconds that checks() itself adds; "
+                "for checks this quick, plain `and` or `or` is faster"
+            )
     if relations := result.relations:
         lines += ["", "related checks"]
         lines += [f"  {relation}" for relation in relations[:MAX_RELATIONS]]

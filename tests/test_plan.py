@@ -1,6 +1,7 @@
 import random
 import time
 from collections.abc import Callable, Iterable
+from itertools import starmap
 from typing import Any
 
 import pytest
@@ -167,7 +168,7 @@ def test_without_properties_it_finds_the_same_order_as_a_profile() -> None:
 
 
 def test_a_plan_for_any_gives_the_same_answer() -> None:
-    a, b, c = (fake(name, cost) for name, cost in (("a", 20.0), ("b", 1.0), ("c", 3.0)))
+    a, b, c = starmap(fake, (("a", 20.0), ("b", 1.0), ("c", 3.0)))
     parts = checks(a, every(b, c), name="either")
     made = plan(any, parts, make_items(0, 200), split={"size": size}, minimise="cost")
     scope: dict[str, Any] = {name_of(p): p for p in made.formula.checks}

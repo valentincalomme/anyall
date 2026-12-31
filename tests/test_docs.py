@@ -136,16 +136,23 @@ def test_every_command_is_documented() -> None:
 
 
 def error_messages() -> list[str]:
-    """The errors that anyall raises, with `…` for each part that varies."""
+    """The errors that anyall raises, with `…` for each part that varies.
+
+    Ruff makes sure that every message is in a variable, and that variable is called `msg`.
+    """
     found = []
     for path in (ROOT / "src" / "anyall").glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and node.exc.args:
-                message = node.exc.args[0]
-                parts = message.values if isinstance(message, ast.JoinedStr) else [message]
-                found.append(
-                    "".join(str(p.value) if isinstance(p, ast.Constant) else "…" for p in parts)
-                )
+            match node:
+                case ast.Assign(targets=[ast.Name(id="msg")], value=message):
+                    parts = message.values if isinstance(message, ast.JoinedStr) else [message]
+                    found.append(
+                        "".join(str(p.value) if isinstance(p, ast.Constant) else "…" for p in parts)
+                    )
+                case ast.Raise(exc=ast.Call(args=[argument])):
+                    assert isinstance(argument, ast.Name), f"put the message in msg: {path}"
+                case _:
+                    pass
     return found
 
 
@@ -158,7 +165,7 @@ def test_every_error_is_explained() -> None:
 
 def test_links_in_the_readme_lead_to_pages() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    links = re.findall(r"https://valentincalomme\.github\.io/anyall/([\w/-]*)", text)
+    links = re.findall(r"https://valentincalomme\.github\.io/anyall/([\w/-]*)[)#]", text)
     assert links
     for link in links:
         page = DOCS / link

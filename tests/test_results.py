@@ -85,7 +85,8 @@ def test_a_check_does_not_run_without_what_it_relies_on() -> None:
 
 def test_an_error_is_raised_and_never_counted_as_a_pass() -> None:
     def broken(x: object) -> bool:
-        raise RuntimeError("no connection")
+        msg = "no connection"
+        raise RuntimeError(msg)
 
     results = checks(is_number, broken)(1)
     with pytest.raises(RuntimeError):

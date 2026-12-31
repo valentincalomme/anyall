@@ -1,0 +1,6 @@
+# Files that a tool writes. GitHub collapses them in a pull request.
+/.config/mise.lock linguist-generated
+/uv.lock linguist-generated
+
+# The tests compare files with real output, on Windows too.
+* text=auto eol=lf

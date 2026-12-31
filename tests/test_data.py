@@ -23,7 +23,8 @@ SECRET = "ada@example.com"
 @check(cost=1)
 def known(user: dict[str, Any]) -> bool:
     if user["n"] % 50 == 0:
-        raise ValueError(f"cannot read {user['email']}")
+        msg = f"cannot read {user['email']}"
+        raise ValueError(msg)
     return bool(user["n"] % 3)
 
 
@@ -129,7 +130,7 @@ def test_the_steps_of_a_plan_show_splits_and_checks() -> None:
     data = plan(all, checks(eu, us), USERS * 2, split={"region": region}, minimise="cost").dict()
     split = data["steps"]
     assert (split["step"], split["property"], split["operator"]) == ("split", "region", "==")
-    assert split["value"] in ("('eu',)", "('us',)")
+    assert split["value"] in {"('eu',)", "('us',)"}
     assert {split["yes"]["position"], split["no"]["position"]} == {0, 1}
     assert split["yes"]["passed"]["passed"] == {"step": "answer", "answer": True}
 

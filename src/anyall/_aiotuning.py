@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from statistics import fmean
 from time import monotonic, perf_counter
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from anyall._aio import Checks, Results, stages_names
 from anyall._aioplan import Option, Row, Stages, Ways, record
@@ -50,7 +50,7 @@ class TuningInfo(Data):
     Experimental: this can change in any release.
     """
 
-    kind = "aio.tuning"
+    kind: ClassVar[str] = "aio.tuning"
 
     decide: Literal["all", "any"]
     minimise: Literal["time", "cost"]
@@ -100,8 +100,10 @@ class TuningInfo(Data):
             return f"{label}  {amount}" + (f", cost {option.cost:.4g}" if option.cost else "")
 
         lines = [
-            f"{self.inputs:,} inputs, {self.explored:,} explored "
-            f"(now {self.rate:.1%}, adding {self.extra:.1%})",
+            (
+                f"{self.inputs:,} inputs, {self.explored:,} explored "
+                f"(now {self.rate:.1%}, adding {self.extra:.1%})"
+            ),
             line("as written", self.before),
             line("in use    ", self.after)
             + f"  ({self.changes} changes, {self.samples} explored inputs kept)",
@@ -148,7 +150,7 @@ class Trial:
 class TunedResults(Results):
     """Results in the way that is in use, with the same answer as the written way."""
 
-    def __init__(self, tuned: TunedChecks, item: Any, *, explore: bool):
+    def __init__(self, tuned: TunedChecks, item: Any, *, explore: bool) -> None:
         self._trial = None if explore else tuned.trial
         self._turn, self._counts = (
             self._trial.next_turn(tuned.running) if self._trial else (0, True)
@@ -162,7 +164,8 @@ class TunedResults(Results):
     async def decide(self, decisive: bool) -> bool:
         tuned, fresh = self._tuned, not self._known and not self._errors
         if decisive is not tuned.ways.decisive:
-            raise ValueError(f"these checks were tuned for aio.{'any' if not decisive else 'all'}")
+            msg = f"these checks were tuned for aio.{'any' if not decisive else 'all'}"
+            raise ValueError(msg)
         if self._explore and fresh:
             row = await record(tuned.ways.checks, self._item, tuned.random)
             for check, result in zip(tuned.ways.checks.checks, row.results, strict=True):
@@ -223,15 +226,19 @@ class TunedChecks:
         ttl: float | None,
         gain: float,
         minimise: Literal["time", "cost"],
-    ):
+    ) -> None:
         if not 0 <= explore <= 1:
-            raise ValueError("explore must be from 0 to 1")
+            msg = "explore must be from 0 to 1"
+            raise ValueError(msg)
         if window < MIN_SAMPLES:
-            raise ValueError(f"window must be at least {MIN_SAMPLES}")
-        if minimise not in ("time", "cost"):
-            raise ValueError('minimise must be "time" or "cost"')
+            msg = f"window must be at least {MIN_SAMPLES}"
+            raise ValueError(msg)
+        if minimise not in {"time", "cost"}:
+            msg = 'minimise must be "time" or "cost"'
+            raise ValueError(msg)
         if minimise == "cost" and not any(cost_of(c) for c in checks.checks):
-            raise ValueError('no check has a cost; set one with @check(cost=...), or use "time"')
+            msg = 'no check has a cost; set one with @check(cost=...), or use "time"'
+            raise ValueError(msg)
         self.ways = Ways(decide, checks)
         self.__name__ = checks.__name__
         self.random = random.Random()

@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from anyall import checks
+
 ROOT = Path(__file__).parent.parent
 MEASURED = re.compile(r"-?\d[\d.,]*(?: ?(?:%|µs|ms|s)(?!\w))?")
 
@@ -56,8 +58,6 @@ def test_the_tutorial(
 
 
 def test_an_explanation_as_json() -> None:
-    from anyall import checks
-
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0
 

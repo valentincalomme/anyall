@@ -1,0 +1,22 @@
+# Added to the settings for all code. These are scripts to run by hand, without type checks.
+extend = "../.config/ruff.toml"
+
+[lint]
+ignore = [
+    # Nothing imports them, and the text at the top says what each one measures
+    "ANN",
+    "undocumented-public-function",
+
+    # They print what they measured
+    "print",
+
+    # Each number is a setting of one experiment
+    "magic-value-comparison",
+    "global-statement",
+
+    # Nothing here gets input from others, and an assert guards what is compared
+    "S",
+
+    # They also measure the parts of anyall
+    "private-member-access",
+]

@@ -9,7 +9,7 @@ def test_getting_started() -> None:
         return "@" in user["email"]
 
     def is_new(user: dict[str, str]) -> bool:
-        return user["email"] not in {"ada@example.com"}
+        return user["email"] not in {"ada@example.com", "bob@example.com"}
 
     valid = checks(has_name, has_email, is_new)
     # --8<-- [end:define]

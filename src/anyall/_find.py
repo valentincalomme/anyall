@@ -8,6 +8,7 @@ import os
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -158,7 +159,7 @@ def find(paths: Iterable[Path], slow: Iterable[str] = ()) -> Findings:
 class Finder:
     """Walks through one file and collects what looks like several checks at once."""
 
-    def __init__(self, module: Module, index: Index):
+    def __init__(self, module: Module, index: Index) -> None:
         self.module = module
         self.index = index
         self.findings: list[Finding] = []
@@ -176,7 +177,7 @@ class Finder:
             self.visit(statement, covered=covered)
 
     def visit(
-        self, node: ast.AST, *, boolean: bool = False, covered: frozenset[ast.AST] = frozenset()
+        self, node: ast.AST, *, boolean: bool = False, covered: AbstractSet[ast.AST] = frozenset()
     ) -> None:
         """`boolean` says that only the truth of this value matters here."""
         if isinstance(node, ast.ClassDef):
@@ -195,7 +196,7 @@ class Finder:
                 self._add(node, f"`{word}`", [[part] for part in _flatten(node, node.op)])
                 boolean = False
                 # What is nested belongs to this finding, unless it stands on its own.
-                covered = covered | {n for n in ast.walk(node) if isinstance(n, ast.BoolOp)}
+                covered |= {n for n in ast.walk(node) if isinstance(n, ast.BoolOp)}
         elif isinstance(node, ast.Call):
             self._find_all_any(node)
         for name, value in ast.iter_fields(node):
@@ -429,7 +430,7 @@ class Finder:
 
 
 def judge(
-    speeds: Sequence[Speed], needs: Sequence[set[int]], *, eager: bool = False
+    speeds: Sequence[Speed], needs: Sequence[AbstractSet[int]], *, eager: bool = False
 ) -> tuple[Verdict, str]:
     """Whether another order, or stopping earlier, could save a noticeable amount.
 

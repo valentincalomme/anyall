@@ -48,7 +48,7 @@ class Node:
 class Formula:
     """Every single check inside a group, and what each one needs first."""
 
-    def __init__(self, group: Group):
+    def __init__(self, group: Group) -> None:
         self.checks: list[Predicate] = []
         self.needs: list[list[Node]] = []
         self._paths: list[list[Node]] = []
@@ -57,7 +57,8 @@ class Formula:
         self._nodes: dict[Predicate, Node] = {}
         self._index(self.root, [])
         if len(self._nodes) != self._count(self.root):
-            raise ValueError("the same check appears twice")
+            msg = "the same check appears twice"
+            raise ValueError(msg)
         self.needs = [self._needs_of(path) for path in self._paths]
         self.nothing_known: Known = (None,) * len(self.checks)
         self.top_part = [part for part in self.root.parts for _ in part.checks]
@@ -73,7 +74,7 @@ class Formula:
     def _count(self, node: Node) -> int:
         return 1 + sum(self._count(part) for part in node.parts)
 
-    def _index(self, node: Node, above: list[Node]) -> None:
+    def _index(self, node: Node, above: Sequence[Node]) -> None:
         self._nodes[node.predicate] = node
         if above:
             self._parents[node.predicate] = above[-1]
@@ -82,17 +83,18 @@ class Formula:
         for part in node.parts:
             self._index(part, [*above, node])
 
-    def _needs_of(self, path: list[Node]) -> list[Node]:
+    def _needs_of(self, path: Sequence[Node]) -> list[Node]:
         needs = {}
         for node in path:
             for other in dependencies_of(node.predicate):
                 if other not in self._nodes or self._nodes[other] in path:
                     continue
                 if self._parents[other] not in path:
-                    raise ValueError(
+                    msg = (
                         f"{name_of(path[-1].predicate)} relies on {name_of(other)}, "
                         f"which is inside another group"
                     )
+                    raise ValueError(msg)
                 needs[other] = self._nodes[other]
         return list(needs.values())
 

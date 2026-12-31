@@ -1,5 +1,0 @@
-# The tools this repository needs, at the versions CI uses. mise is optional. Python comes from uv.
-[tools]
-uv = "0.14.0"
-just = "1.60.0"
-"github:j178/prek" = "0.6.1"

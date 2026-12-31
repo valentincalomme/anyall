@@ -29,6 +29,10 @@ These are the choices that shape anyall, with their reasons and their price. If 
 
 *Decided.* `explain()` keeps the results that `all` already found, and runs only the other checks. So asking why something failed never costs more than running every check once.
 
+### Looking at the results never changes the answer
+
+*Working choice.* `all` and `any` give the same answer whether or not you called `explain()` first. A check that raised an error doesn't run again on the same results, because a second try could give another answer. The price is that you call `valid(user)` again if you do want to retry.
+
 ### Names are short
 
 *Decided.* Modules and functions have short names, without underscores where possible: `some`, `every`, `tune`. The price is that a few, such as `checks`, are also names that people like for their own variables.

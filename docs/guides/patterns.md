@@ -82,7 +82,7 @@ With several asserts in a row, a test stops at the first one. Use an explanation
 --8<-- "tests/usage/test_patterns.py:assert"
 ```
 
-Named functions give a better message than `lambda`. Keep plain asserts for comparisons such as `assert total == 3`: pytest shows both values, and an explanation only shows that the check failed.
+This suits questions with a yes or no, where the name says enough. For comparisons such as `assert total == 3`, the [`subtests`](https://docs.pytest.org/en/stable/how-to/subtests.html) of pytest 9 are a better choice. They also go on after a failure, and show both values. An explanation only shows that the check failed.
 
 ## Count an error as a failure
 

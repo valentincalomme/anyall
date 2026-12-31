@@ -45,6 +45,10 @@ These are the choices that shape anyall, with their reasons and their price. If 
 
 *Working choice.* `after` belongs to the check and not to the group, so every order that anyall looks at respects it. Without it, anyall assumes that a check works on any input, because it can't see that by itself.
 
+### A check takes one input
+
+*Working choice.* Conditions in real code often use several values, and those have to be put together in [one object](../guides/patterns.md#use-several-inputs) first. That is the price. Support for several arguments can be added later without breaking anything, and it can't be taken away again.
+
 ### Results are data first
 
 *Decided.* Every result has typed attributes and exports to JSON, and the printed version comes on top. It is a *working choice* that this data never holds an input, and that it gives errors by type only, because a log is a bad place for personal data.

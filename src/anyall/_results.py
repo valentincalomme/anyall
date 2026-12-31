@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
-from anyall._checks import Group, Predicate, name_of
+from anyall._checks import Group, Predicate, name_of, passes
 from anyall._data import Data, Plain, Status, as_json
 from anyall._formula import Formula, Node
 from anyall._tree import Ask, Split, Tree
@@ -111,19 +111,18 @@ class Results:
         self._item = item
         self._known: list[bool | None] = [None] * len(formula.checks)
         self._errors: dict[int, Exception] = {}
-        self._harmless: set[int] = set()
-        """Errors that only `explain` ran into, in a group that already had its result."""
-        self._values: list[bool] = []
+        self._values: list[bool | Exception] = []
+        """What iterating gives: a result, or the error to raise at that point."""
         self._properties: dict[str, Any] = {}
 
     def __iter__(self) -> Iterator[bool]:
         position = 0
         while position < len(self._values) or self._settle_next():
-            yield self._values[position]
+            value = self._values[position]
+            if isinstance(value, Exception):
+                raise value  # its result is missing, so the answer would be a guess
+            yield value
             position += 1
-        for i, error in self._errors.items():
-            if i not in self._harmless:
-                raise error  # its result is missing, so the answer would be a guess
 
     def __bool__(self) -> NoReturn:
         raise TypeError("pass the results to all() or any() to get one answer")
@@ -135,12 +134,7 @@ class Results:
         shown, not raised.
         """
         while (i := self._next(whole_groups=True)) is not None:
-            try:
-                self._run(i)
-            except Exception as error:
-                self._errors[i] = error
-                if self._formula.top_part[i].value(self._known) is not None:
-                    self._harmless.add(i)
+            self._run(i)
         return self._describe()
 
     def __repr__(self) -> str:
@@ -171,7 +165,13 @@ class Results:
     def _run(self, i: int) -> None:
         part = self._formula.top_part[i]
         was_open = part.value(self._known) is None
-        result = bool(self._formula.checks[i](self._item))
+        try:
+            result = passes(self._formula.checks[i], self._item)
+        except Exception as error:
+            self._errors[i] = error
+            if was_open:  # otherwise only `explain` needed it, and it changes no answer
+                self._values.append(error)
+            return
         self._known[i] = result
         tree = self._tree
         if isinstance(tree, Ask) and tree.check == i:

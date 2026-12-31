@@ -50,6 +50,20 @@ def name_of(predicate: Predicate) -> str:
     return getattr(predicate, "__name__", None) or repr(predicate)
 
 
+def passes(predicate: Predicate, item: Any) -> bool:
+    """Run a check that is not async, and say if it passed."""
+    result = predicate(item)
+    if result is True or result is False:  # skips the slower test below for most checks
+        return result
+    if inspect.isawaitable(result):
+        # It always counts as true, so a check that nobody waited for would seem to pass.
+        # `Group` refuses async functions, but cannot tell that a lambda returns a coroutine.
+        if inspect.iscoroutine(result):
+            result.close()
+        raise TypeError(f"{name_of(predicate)} is async; use aio.checks")
+    return bool(result)
+
+
 def cost_of(predicate: Predicate) -> float:
     return float(getattr(predicate, _COST, 0.0))
 
@@ -99,7 +113,7 @@ class Group:
     def __call__(self, item: Any) -> bool:
         decisive = self.decisive
         for predicate in self.checks:
-            if bool(predicate(item)) is decisive:
+            if passes(predicate, item) is decisive:
                 return decisive
         return not decisive
 

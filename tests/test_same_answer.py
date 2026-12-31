@@ -146,8 +146,7 @@ def test_explaining_does_not_change_the_answer(case: Case) -> None:
         before = answer(case.decide, lambda _, results=results: results, item)
         results.explain()
         after = answer(case.decide, lambda _, results=results: results, item)
-        if before != "error":
-            assert after is before, item
+        assert after == before, item
         assert_right(case, after, item)
     assert case.too_early == []
 
@@ -190,6 +189,10 @@ def test_self_tuning_in_any_order(rate: float, case: Case, data: st.DataObject) 
         tuned.order, tuned._rate = tuple(order), rate
         if (before := in_plain_python(case, item)) != "error":
             assert answer(case.decide, tuned, item) is before, item
+        results = tuned(item)
+        before = answer(case.decide, lambda _, results=results: results, item)
+        results.explain()
+        assert answer(case.decide, lambda _, results=results: results, item) == before, item
     assert_never_wrong(case, tuned)
 
 
@@ -269,6 +272,9 @@ def test_async_checks_together_and_planned(made: tuple[Case, aio.Checks]) -> Non
                 await results.explain()
                 after = await found(results)
                 assert_right(case, after, item)
+                if all(len(stage) == 1 for stage in way.stages):
+                    assert after == before, item
+                # If checks run together, whichever finishes first decides: an error or an answer.
                 assert before in ("error", after), item
 
     asyncio.run(main())
@@ -312,6 +318,9 @@ def test_async_self_tuning_in_any_way(
             await results.explain()
             after = await found(results)
             assert_right(case, after, item)
+            if all(len(stage) == 1 for stage in way):
+                assert after == before, item
+            # If checks run together, whichever finishes first decides: an error or an answer.
             assert before in ("error", after), item
 
     asyncio.run(main())

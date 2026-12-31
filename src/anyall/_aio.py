@@ -89,12 +89,10 @@ class Results:
     async def decide(self, decisive: bool) -> bool:
         """Run checks until one returns `decisive`. The others are cancelled."""
         for stage in self._checks.stages:
-            if decisive in self._known.values():
-                break
-            await self._run([c for c in stage if self._can_run(c)], decisive)
-            self._raise_error_in(stage, decisive)
-        if decisive in self._known.values():
-            return decisive
+            if not self._is_settled_by(stage, decisive):
+                await self._run([c for c in stage if self._can_run(c)], decisive)
+            if self._is_settled_by(stage, decisive):
+                return decisive
         return not decisive
 
     async def explain(self) -> Explanation:
@@ -124,12 +122,19 @@ class Results:
     def __bool__(self) -> NoReturn:
         raise TypeError("pass the results to aio.all() or aio.any() to get one answer")
 
-    def _raise_error_in(self, stage: Iterable[Predicate], decisive: bool) -> None:
-        """Without the result of a check, the answer would be a guess."""
-        if decisive not in self._known.values():
-            for check in stage:
-                if check in self._errors:
-                    raise self._errors[check]
+    def _is_settled_by(self, stage: Collection[Predicate], decisive: bool) -> bool:
+        """Whether these checks give the answer.
+
+        Raises the error of a check if they do not, as the answer would be a guess.
+        It ignores later checks, which `explain` may have run already: explaining
+        must not change the answer.
+        """
+        if any(self._known.get(check) is decisive for check in stage):
+            return True
+        for check in stage:
+            if check in self._errors:
+                raise self._errors[check]
+        return False
 
     def _can_run(self, check: Predicate) -> bool:
         return (

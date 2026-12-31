@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Literal
 
-from anyall._checks import Group, cost_of, name_of
+from anyall._checks import Group, cost_of, name_of, passes
 from anyall._data import Data, plain
 from anyall._formula import Formula, Known, learn, names
 from anyall._report import duration, table
@@ -63,7 +63,7 @@ def _record(
         waiting.remove(i)
         start = perf_counter()
         try:
-            result: bool | Exception = bool(formula.checks[i](item))
+            result: bool | Exception = passes(formula.checks[i], item)
         except Exception as error:
             result = error
         row.seconds[i] = perf_counter() - start

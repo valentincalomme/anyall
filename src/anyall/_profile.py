@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from time import perf_counter
 from typing import Any
 
-from anyall._checks import Group, dependencies_of, name_of
+from anyall._checks import Group, dependencies_of, name_of, passes
 from anyall._data import Data, Status
 from anyall._report import duration, table
 from anyall._results import Checks, Decide, decisive_result
@@ -387,7 +387,7 @@ def record(group: Group, samples: Iterable[Any]) -> Recording:
                 continue
             start = perf_counter()
             try:
-                result = DECIDED if bool(predicate(item)) is group.decisive else UNDECIDED
+                result = DECIDED if passes(predicate, item) is group.decisive else UNDECIDED
             except Exception:
                 result = RAISED
             seconds[i] = perf_counter() - start

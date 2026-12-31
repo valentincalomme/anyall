@@ -1,18 +1,22 @@
-# Getting started
+# Get started
 
 This page takes about five minutes. You define a few checks, use them, see what failed, and measure them.
 
 ## Install
 
-You need Python 3.11 or newer.
+=== "uv"
 
-```bash
-uv add anyall
-```
+    ```bash
+    uv add anyall
+    ```
 
-Without uv, use `pip install anyall`.
+=== "pip"
 
-It has no dependencies.
+    ```bash
+    pip install anyall
+    ```
+
+You need Python 3.11 or later. It has no dependencies.
 
 ## Define your checks
 
@@ -44,9 +48,7 @@ Call `valid` with an input, and pass the result to `all` or `any`:
 ```
 
 ```text
-failed   has_name
-passed   has_email
-failed   is_new
+--8<-- "tests/usage/explained.txt"
 ```
 
 ## Measure them
@@ -80,5 +82,6 @@ This example also shows when not to bother. The difference is 0.03 µs, and usin
 ## Next
 
 - The [tutorial](tutorial.md) uses slow checks, where the order does matter, and goes through everything else.
-- [Common patterns](patterns.md) has short solutions, such as a message per check.
-- [Move to checks](migrate.md) helps to find such conditions in code you already have.
+- [Common patterns](../guides/patterns.md) has short solutions, such as a message per check.
+- [Problems and solutions](../guides/problems.md) explains every error message.
+- [Move to checks](../guides/migrate.md) helps to find such conditions in code you already have.

@@ -31,7 +31,7 @@ The iterable adds about 4 µs per input with three checks. To win that back, a c
 ## Find conditions to look at
 
 !!! warning "Experimental"
-    This command and its output can change in any release. See [Stable and experimental](stability.md).
+    This command and its output can change in any release. See [Stable and experimental](../stability.md).
 
 This command reads your code and lists places with several checks. A place in the list is a reason to look, not a reason to move it. It never runs or imports the code.
 
@@ -103,7 +103,7 @@ Give every check a name and one input. An early return says when to reject, and 
 --8<-- "tests/usage/test_migrating.py:after"
 ```
 
-Use `any` instead of `all` if one passing check is enough. If a check only works once another has passed, say so with [`after`](guide.md#checks-that-rely-on-each-other). The report marks these with "may rely on a check before it".
+Use `any` instead of `all` if one passing check is enough. If a check only works once another has passed, say so with [`after`](profile.md#checks-that-rely-on-each-other). The report marks these with "may rely on a check before it".
 
 ### 3. Test that the answers are the same
 
@@ -115,13 +115,13 @@ Keep the old function for a while and compare the two on sample inputs:
 
 ### 4. Profile, then change the order
 
-[Profile](guide.md) the checks on inputs that look like production, and copy the suggested order. Use a [plan](plans.md) for paid checks. Do this in a separate change, so that it is easy to undo. If the speed of your checks changes over time, consider [self-tuning](self-tuning.md).
+[Profile](profile.md) the checks on inputs that look like production, and copy the suggested order. Use a [plan](plans.md) for paid checks. Do this in a separate change, so that it is easy to undo. If the speed of your checks changes over time, consider [self-tuning](self-tuning.md).
 
 Profiling runs every check on every sample, so first make sure that no check changes anything.
 
 ### 5. Confirm the saving
 
-Use [`compare`](guide.md#confirm-the-saving) on other inputs. If the saving is too small to matter, go back to the old code.
+Use [`compare`](profile.md#confirm-the-saving) on other inputs. If the saving is too small to matter, go back to the old code.
 
 You can also put your original conditions in the order you found, and drop `checks` again. Then you only used this package to measure, and your code does not need it when it runs.
 
@@ -167,5 +167,5 @@ Collect the checks once and show all of them when the test fails, as in [Show ev
 - **A slow check that already runs last**, unless you want the explanation.
 - **Fallback values**, such as `name = given or default`. They pick a value and are not checks.
 - **Checks that change something**, such as `save()`. Their order is part of what the code does. The report says "may change something".
-- **Checks that edit their input.** The next check then sees something else, so another order can [give another answer](guide.md#checks-that-change-their-input). The report says "edits its input" if it can see this in your code.
+- **Checks that edit their input.** The next check then sees something else, so another order can [give another answer](profile.md#checks-that-change-their-input). The report says "edits its input" if it can see this in your code.
 - **One check over many items**, such as `all(is_valid(item) for item in items)`. The order of the items matters there, not the order of the checks.

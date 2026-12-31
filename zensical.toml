@@ -1,53 +1,132 @@
-# Docs site: `just docs` builds it, `just serve-docs` shows it.
 [project]
 site_name = "anyall"
-site_description = "Hobby project: find a good order for the checks in all and any."
+site_description = "Explain, measure and order the checks in all and any."
+site_url = "https://valentincalomme.github.io/anyall/"
+repo_url = "https://github.com/valentincalomme/anyall"
+repo_name = "valentincalomme/anyall"
+edit_uri = "edit/main/docs/"
+copyright = "MIT licensed"
 docs_dir = "docs"
-watch = ["tests/usage", "CHANGELOG.md"]
+
+extra_css = ["assets/extra.css"]
+# Each part is a tab, and its index.md is the page behind the name of the tab.
 nav = [
-  { "Home" = "index.md" },
-  { "Getting started" = "start.md" },
-  { "Tutorial" = "tutorial.md" },
-  { "Common patterns" = "patterns.md" },
-  { "Guides" = [
-    { "Move to checks" = "migrate.md" },
-    { "Profile your checks" = "guide.md" },
-    { "Plan paid and slow checks" = "plans.md" },
-    { "Fan out or wait" = "async.md" },
-    { "Self-tuning" = "self-tuning.md" },
-    { "Use results as data" = "data.md" },
-  ] },
-  { "Reference" = "reference.md" },
-  { "Stable and experimental" = "stability.md" },
-  { "Background" = [
-    { "How it works" = "how-it-works.md" },
-    { "Results" = "results.md" },
-  ] },
-  { "Changelog" = "changelog.md" },
+    { "Home" = "index.md" },
+    { "Get started" = [
+        "start/index.md",
+        { "Tutorial" = "start/tutorial.md" },
+    ] },
+    { "Guides" = [
+        "guides/index.md",
+        { "Use checks" = [
+            { "Common patterns" = "guides/patterns.md" },
+            { "Move to checks" = "guides/migrate.md" },
+            { "Use results as data" = "guides/data.md" },
+            { "Problems and solutions" = "guides/problems.md" },
+        ] },
+        { "Find a good order" = [
+            { "Profile your checks" = "guides/profile.md" },
+            { "Plan paid and slow checks" = "guides/plans.md" },
+            { "Fan out or wait" = "guides/async.md" },
+            { "Self-tuning" = "guides/self-tuning.md" },
+        ] },
+        { "Understand it" = [
+            { "How it works" = "guides/how-it-works.md" },
+            { "Results" = "guides/results.md" },
+        ] },
+    ] },
+    { "Reference" = [
+        "reference/index.md",
+        { "Python" = "reference/python.md" },
+        { "Commands" = "reference/commands.md" },
+        { "Stable and experimental" = "stability.md" },
+        { "Changelog" = "reference/changelog.md" },
+    ] },
+    { "Contribute" = [
+        "contributing/index.md",
+        { "Commits and pull requests" = "contributing/pull-requests.md" },
+        { "Release a version" = "contributing/releasing.md" },
+        { "Design decisions" = "contributing/decisions.md" },
+    ] },
 ]
 
+[project.extra]
+generator = false # Leaves out "Made with Zensical" in the footer
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/valentincalomme/anyall"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/anyall/"
+
 [project.theme]
-features = ["content.code.copy", "navigation.sections"]
+language = "en"
+logo = "assets/logo.png"
+favicon = "assets/logo.png"
+icon.repo = "fontawesome/brands/github"
+features = [
+    "content.action.edit",
+    "content.code.copy",
+    "content.tabs.link",
+    "navigation.footer",
+    "navigation.indexes",
+    "navigation.instant",
+    "navigation.instant.progress",
+    "navigation.path",
+    "navigation.sections",
+    "navigation.tabs",
+    "navigation.tabs.sticky",
+    "navigation.top",
+    "navigation.tracking",
+    "search.highlight",
+    "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
-toggle.name = "Switch to light mode"
+toggle.name = "Switch to system preference"
 
 [project.markdown_extensions]
 admonition = {}
 attr_list = {}
-tables = {}
+md_in_html = {}
 toc.permalink = true
-pymdownx.highlight = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
 pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+# Examples come from tests/usage, so every snippet in the docs is run by the test suite.
 pymdownx.snippets.base_path = ["."]
 pymdownx.snippets.check_paths = true
 pymdownx.snippets.dedent_subsections = true
+
+# The options in the command reference come from the code. Only pages with
+# `render_macros: true` use this.
+[project.plugins.macros]
+module_name = "docs/commands"
+render_by_default = false
+on_error_fail = true
+on_undefined = "strict"

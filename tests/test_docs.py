@@ -1,5 +1,6 @@
 """The docs only show tested code, and leave out nothing that is public."""
 
+import ast
 import inspect
 import re
 from pathlib import Path
@@ -44,7 +45,7 @@ def test_pages_hold_no_python_of_their_own() -> None:
             assert all(INCLUDE.fullmatch(line) for line in block.splitlines()), path
 
 
-REFERENCE = PAGES[DOCS / "reference.md"]
+REFERENCE = PAGES[DOCS / "reference" / "python.md"]
 ENTRIES = {
     name: text.split("\n## ")[0]
     for name, text in re.findall(
@@ -126,10 +127,39 @@ def test_every_page_is_in_the_navigation() -> None:
         assert f'"{path.relative_to(DOCS).as_posix()}"' in config, path
 
 
-def test_every_command_option_is_documented() -> None:
-    page = (DOCS / "migrate.md").read_text(encoding="utf-8")
+def test_every_command_is_documented() -> None:
+    page = PAGES[DOCS / "reference" / "commands.md"]
     (commands,) = (a.choices for a in make_parser()._actions if isinstance(a.choices, dict))
-    for name, command in commands.items():
-        assert f"anyall {name}" in page
-        for option in command._option_string_actions:
-            assert option in {"-h", "--help"} or f"`{option}" in page, option
+    for name in commands:
+        assert f"\n## {name}\n" in page
+        assert f'{{{{ options("{name}") }}}}' in page
+
+
+def error_messages() -> list[str]:
+    """The errors that anyall raises, with `…` for each part that varies."""
+    found = []
+    for path in (ROOT / "src" / "anyall").glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and node.exc.args:
+                message = node.exc.args[0]
+                parts = message.values if isinstance(message, ast.JoinedStr) else [message]
+                found.append(
+                    "".join(str(p.value) if isinstance(p, ast.Constant) else "…" for p in parts)
+                )
+    return found
+
+
+def test_every_error_is_explained() -> None:
+    page = PAGES[DOCS / "guides" / "problems.md"]
+    messages = error_messages()
+    assert messages
+    assert [m for m in messages if f"| `{m}` |" not in page] == []
+
+
+def test_links_in_the_readme_lead_to_pages() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    links = re.findall(r"https://valentincalomme\.github\.io/anyall/([\w/-]*)", text)
+    assert links
+    for link in links:
+        page = DOCS / link
+        assert (page / "index.md").is_file() or page.with_suffix(".md").is_file(), link

@@ -104,7 +104,7 @@ test *args:
 # Run the property tests with thousands of new examples
 [group("test")]
 explore:
-    uv run {{ pytest }} --hypothesis-profile=explore tests/test_same_answer.py
+    uv run {{ pytest }} --hypothesis-profile=explore tests/properties
 
 # Run the tests on one Python version, such as 3.14
 [group("test")]

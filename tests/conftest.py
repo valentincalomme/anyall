@@ -1,13 +1,25 @@
+"""Settings and fixtures for all tests."""
+
 import asyncio
+import os
 import sys
 import time
 
 import pytest
-from clock import Clock
+from hypothesis import settings
 
 # This loads every module that measures time, so that the fixture finds them.
 # ruff: ignore[unused-import]
 import anyall.aio
+from tests.clock import Clock
+
+# A slow computer is not a bug, so no example has a time limit. In CI the examples are the
+# same every time, so that a pull request only fails because of its own changes.
+# `just explore` looks further, with new examples each time.
+settings.register_profile("default", deadline=None)
+settings.register_profile("ci", deadline=None, derandomize=True)
+settings.register_profile("explore", deadline=None, max_examples=5000)
+settings.load_profile("ci" if "CI" in os.environ else "default")
 
 
 @pytest.fixture(autouse=True)

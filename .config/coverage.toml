@@ -2,9 +2,12 @@
 [run]
 branch = true
 source_pkgs = ["anyall"]
+# One test runs the command line in a process of its own
+patch = ["subprocess"]
+parallel = true
 
 [report]
-fail_under = 95 # The badge in the README shows this number
+fail_under = 100 # The badge in the README shows this number
 show_missing = true
 skip_covered = true
 exclude_also = [

@@ -1,6 +1,10 @@
+"""Tests for the results of checks on one input, and their explanation."""
+
 from collections.abc import Callable
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from anyall import check, checks, some
 
@@ -35,79 +39,85 @@ def counted(ran: list[str], name: str, result: bool) -> Callable[[object], bool]
     return run
 
 
-@pytest.mark.parametrize("x", range(-5, 120))
-def test_agrees_with_plain_expressions(x: int) -> None:
-    plain = [is_number(x), is_positive(x), is_even(x) or is_big(x)]
-    assert all(number_checks(x)) is all(plain)
-    assert any(number_checks(x)) is any(plain)
-    assert list(number_checks(x)) == plain
+class TestAnswers:
+    """`all` and `any` get the answer that plain Python gives."""
+
+    @given(st.integers())
+    def test_agree_with_plain_expressions(self, x: int) -> None:
+        plain = [is_number(x), is_positive(x), is_even(x) or is_big(x)]
+        assert all(number_checks(x)) is all(plain)
+        assert any(number_checks(x)) is any(plain)
+        assert list(number_checks(x)) == plain
+
+    def test_run_only_what_is_asked_for_and_never_twice(self) -> None:
+        ran: list[str] = []
+        good, bad, last = (counted(ran, n, n != "bad") for n in ("good", "bad", "last"))
+        results = checks(good, bad, last)(None)
+        assert ran == []
+        assert not all(results)
+        assert ran == ["good", "bad"]
+        assert any(results)
+        assert results.explain().failed == ["bad"]
+        assert ran == ["good", "bad", "last"]
+        assert list(results) == [True, False, True]
+        assert ran == ["good", "bad", "last"]
+
+    def test_need_all_or_any(self) -> None:
+        """`if my_checks(item):` would always be true, so it is an error."""
+        with pytest.raises(TypeError, match=r"all\(\) or any\(\)"):
+            bool(number_checks(1))
+        with pytest.raises(TypeError, match=r"all\(\) or any\(\)"):
+            bool(number_checks(1).explain())
 
 
-def test_runs_only_what_is_asked_for_and_never_twice() -> None:
-    ran: list[str] = []
-    good, bad, last = (counted(ran, n, n != "bad") for n in ("good", "bad", "last"))
-    results = checks(good, bad, last)(None)
-    assert ran == []
-    assert not all(results)
-    assert ran == ["good", "bad"]
-    assert any(results)
-    assert results.explain().failed == ["bad"]
-    assert ran == ["good", "bad", "last"]
-    assert list(results) == [True, False, True]
-    assert ran == ["good", "bad", "last"]
+class TestExplanation:
+    """An explanation shows what every check returned."""
+
+    def test_shows_every_failure_not_only_the_first(self) -> None:
+        explanation = number_checks(-3).explain()
+        assert explanation.failed == ["is_positive", "is_even", "is_big"]
+        assert str(explanation).splitlines() == [
+            "passed   is_number",
+            "failed   is_positive",
+            "failed   shape",
+            "failed     is_even",
+            "failed     is_big",
+        ]
+
+    def test_is_not_needed_to_print_the_results(self) -> None:
+        """Printing in a debugger must not call a service."""
+        results = number_checks(-3)
+        assert not all(results)
+        assert "skipped  shape" in repr(results)
+
+    def test_leaves_out_a_check_if_what_it_relies_on_failed(self) -> None:
+        results = number_checks("text")
+        assert next(iter(results)) is False
+        explanation = results.explain()
+        assert "skipped  is_positive" in str(explanation)
+        assert "error      is_even: TypeError" in str(explanation)
 
 
-def test_shows_every_failure_not_only_the_first() -> None:
-    explanation = number_checks(-3).explain()
-    assert explanation.failed == ["is_positive", "is_even", "is_big"]
-    assert str(explanation).splitlines() == [
-        "passed   is_number",
-        "failed   is_positive",
-        "failed   shape",
-        "failed     is_even",
-        "failed     is_big",
-    ]
+class TestErrors:
+    """An error in a check is raised, and never counted as a pass or a failure."""
 
+    def test_are_raised_each_time(self) -> None:
+        def broken(x: object) -> bool:
+            msg = "no connection"
+            raise RuntimeError(msg)
 
-def test_showing_the_results_runs_nothing() -> None:
-    results = number_checks(-3)
-    assert not all(results)
-    assert "skipped  shape" in repr(results)
+        results = checks(is_number, broken)(1)
+        with pytest.raises(RuntimeError):
+            all(results)
+        assert results.explain().failed == ["broken"]
+        with pytest.raises(RuntimeError):
+            all(results)
 
+    def test_do_not_change_an_answer_that_was_known(self) -> None:
+        def broken(_: object) -> bool:
+            raise ValueError
 
-def test_a_check_does_not_run_without_what_it_relies_on() -> None:
-    results = number_checks("text")
-    assert next(iter(results)) is False
-    explanation = results.explain()
-    assert "skipped  is_positive" in str(explanation)
-    assert "error      is_even: TypeError" in str(explanation)
-
-
-def test_an_error_is_raised_and_never_counted_as_a_pass() -> None:
-    def broken(x: object) -> bool:
-        msg = "no connection"
-        raise RuntimeError(msg)
-
-    results = checks(is_number, broken)(1)
-    with pytest.raises(RuntimeError):
-        all(results)
-    assert results.explain().failed == ["broken"]
-    with pytest.raises(RuntimeError):
-        all(results)
-
-
-def test_results_are_not_an_answer_by_themselves() -> None:
-    with pytest.raises(TypeError, match=r"all\(\) or any\(\)"):
-        bool(number_checks(1))
-    with pytest.raises(TypeError, match=r"all\(\) or any\(\)"):
-        bool(number_checks(1).explain())
-
-
-def test_explaining_an_error_that_does_not_matter_keeps_the_answer() -> None:
-    def broken(_: object) -> bool:
-        raise ValueError
-
-    results = checks(some(is_even, broken))(2)
-    assert all(results)
-    assert "error" in str(results.explain())
-    assert all(results)
+        results = checks(some(is_even, broken))(2)
+        assert all(results)
+        assert "error" in str(results.explain())
+        assert all(results)

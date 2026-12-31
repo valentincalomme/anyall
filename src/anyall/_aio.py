@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
@@ -27,12 +27,13 @@ def together(*checks: Predicate) -> Together:
 class Checks:
     """Several checks, of which some are async. Call it with an input to get results."""
 
-    def __init__(self, stages: Iterable[tuple[Predicate, ...]], name: str | None = None):
-        self.stages = tuple(stages)
+    def __init__(self, stages: Iterable[Iterable[Predicate]], name: str | None = None) -> None:
+        self.stages = tuple(tuple(stage) for stage in stages)
         self.__name__ = name or "checks"
         self.checks = tuple(check for stage in self.stages for check in stage)
         if len(set(self.checks)) != len(self.checks):
-            raise ValueError("the same check appears twice")
+            msg = "the same check appears twice"
+            raise ValueError(msg)
         self._needs: dict[Predicate, set[Predicate]] = {}
         earlier: set[Predicate] = set()
         for stage in self.stages:
@@ -40,7 +41,8 @@ class Checks:
                 needs = dependencies_of(check) & set(self.checks)
                 if too_late := needs - earlier:
                     names = ", ".join(sorted(name_of(p) for p in too_late))
-                    raise ValueError(f"{name_of(check)} must come after {names}")
+                    msg = f"{name_of(check)} must come after {names}"
+                    raise ValueError(msg)
                 self._needs[check] = needs
             earlier |= set(stage)
 
@@ -80,7 +82,7 @@ class Results:
     No check that finished runs twice, so `explain` only adds what is missing.
     """
 
-    def __init__(self, checks: Checks, item: Any):
+    def __init__(self, checks: Checks, item: Any) -> None:
         self._checks = checks
         self._item = item
         self._known: dict[Predicate, bool] = {}
@@ -122,7 +124,8 @@ class Results:
         return Explanation(self._checks.__name__, None, parts=parts)
 
     def __bool__(self) -> NoReturn:
-        raise TypeError("pass the results to aio.all() or aio.any() to get one answer")
+        msg = "pass the results to aio.all() or aio.any() to get one answer"
+        raise TypeError(msg)
 
     def _raise_error_in(self, stage: Iterable[Predicate], decisive: bool) -> None:
         """Without the result of a check, the answer would be a guess."""
@@ -164,7 +167,7 @@ class Results:
             await asyncio.gather(*waiting, return_exceptions=True)
 
 
-def stages_text(stages: Sequence[tuple[Predicate, ...]]) -> str:
+def stages_text(stages: Iterable[Iterable[Predicate]]) -> str:
     """A short way to show an option: `a, then b + c`."""
     return ", then ".join(" + ".join(name_of(check) for check in stage) for stage in stages)
 

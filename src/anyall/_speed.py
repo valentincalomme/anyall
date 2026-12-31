@@ -171,7 +171,7 @@ def walk_here(node: ast.AST) -> Iterator[ast.AST]:
 class Index:
     """All files that were read, to look inside the functions that a check calls."""
 
-    def __init__(self, modules: Iterable[Module], slow: Iterable[str] = ()):
+    def __init__(self, modules: Iterable[Module], slow: Iterable[str] = ()) -> None:
         self.modules = {module.name: module for module in modules}
         self.slow = frozenset(slow)
         """Functions that the user knows to be slow."""
@@ -205,7 +205,7 @@ class Index:
             return Guess(Speed.SLOW, f"{_short(func)}, as you said")
         name = dotted(func)
         if name is None:
-            return self._guess_method(func, None, module)
+            return _guess_method(func, None)
         root, _, rest = name.partition(".")
         full = module.imports.get(root, root) + (f".{rest}" if rest else "")
         if found := self._find_function(name, full, module, owner):
@@ -223,34 +223,7 @@ class Index:
                 return Guess(Speed.UNCLEAR, "uses files, open")
             if name in CHEAP_BUILTINS:
                 return CHEAP
-        return self._guess_method(func, full, module)
-
-    def _guess_method(self, func: ast.expr, full: str | None, module: Module) -> Guess:
-        unclear = Guess(Speed.UNCLEAR, f"can't see inside {_short(func)}", _short(func))
-        if not isinstance(func, ast.Attribute):
-            return unclear
-        method = func.attr
-        if method in SLOW_METHODS:
-            return Guess(Speed.SLOW, f"{SLOW_METHODS[method]}, {_short(func)}")
-        if method in FILE_METHODS and "objects" not in ast.unparse(func.value):
-            # Usually well below a millisecond, but not on a network drive or for a large file.
-            return Guess(Speed.UNCLEAR, f"uses files, {_short(func)}")
-        attributes = {n.attr for n in ast.walk(func.value) if isinstance(n, ast.Attribute)}
-        if "objects" in attributes:  # Django
-            return Guess(Speed.SLOW, f"database, {_short(func)}")
-        receiver = (dotted(func.value) or "").lower()
-        last = receiver.rpartition(".")[2].strip("_")
-        kind = SLOW_RECEIVERS.get(last.rpartition("_")[2])
-        if last in SESSIONS:
-            kind = "network or database"
-        if last.endswith(("conn", "connection")) and method == "get":
-            kind = None  # only a dictionary has this
-        if kind and method not in STATE_METHODS:
-            web_session = receiver.endswith("request.session") or (full or "").startswith("flask.")
-            return CHEAP if web_session else Guess(Speed.SLOW, f"{kind}, {_short(func)}")
-        if method in CHEAP_METHODS and "cache" not in receiver:
-            return CHEAP
-        return unclear
+        return _guess_method(func, full)
 
     def _find_function(
         self, name: str, full: str, module: Module, owner: str | None
@@ -297,3 +270,32 @@ class Index:
 def _short(node: ast.expr, length: int = 50) -> str:
     text = " ".join(ast.unparse(node).split())
     return text if len(text) <= length else text[: length - 3] + "..."
+
+
+def _guess_method(func: ast.expr, full: str | None) -> Guess:
+    """Judge a call by the name of the method, and of what it belongs to."""
+    unclear = Guess(Speed.UNCLEAR, f"can't see inside {_short(func)}", _short(func))
+    if not isinstance(func, ast.Attribute):
+        return unclear
+    method = func.attr
+    if method in SLOW_METHODS:
+        return Guess(Speed.SLOW, f"{SLOW_METHODS[method]}, {_short(func)}")
+    if method in FILE_METHODS and "objects" not in ast.unparse(func.value):
+        # Usually well below a millisecond, but not on a network drive or for a large file.
+        return Guess(Speed.UNCLEAR, f"uses files, {_short(func)}")
+    attributes = {n.attr for n in ast.walk(func.value) if isinstance(n, ast.Attribute)}
+    if "objects" in attributes:  # Django
+        return Guess(Speed.SLOW, f"database, {_short(func)}")
+    receiver = (dotted(func.value) or "").lower()
+    last = receiver.rpartition(".")[2].strip("_")
+    kind = SLOW_RECEIVERS.get(last.rpartition("_")[2])
+    if last in SESSIONS:
+        kind = "network or database"
+    if last.endswith(("conn", "connection")) and method == "get":
+        kind = None  # only a dictionary has this
+    if kind and method not in STATE_METHODS:
+        web_session = receiver.endswith("request.session") or (full or "").startswith("flask.")
+        return CHEAP if web_session else Guess(Speed.SLOW, f"{kind}, {_short(func)}")
+    if method in CHEAP_METHODS and "cache" not in receiver:
+        return CHEAP
+    return unclear

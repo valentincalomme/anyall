@@ -185,7 +185,7 @@ def test_share_work() -> None:
     from anyall import checks
 
     class Page:
-        def __init__(self, text: str):
+        def __init__(self, text: str) -> None:
             self.text = text
 
         @cached_property

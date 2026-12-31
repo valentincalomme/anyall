@@ -1,7 +1,7 @@
 import asyncio
 import random
 from collections.abc import Sequence
-from itertools import product
+from itertools import product, starmap
 from typing import Any
 
 import pytest
@@ -15,7 +15,7 @@ Item = dict[str, Any]
 class Service:
     """Something that checks wait for. Above its capacity, everything takes longer."""
 
-    def __init__(self, capacity: float = float("inf")):
+    def __init__(self, capacity: float = float("inf")) -> None:
         self.capacity = capacity
         self.running = self.most = 0
 
@@ -128,7 +128,7 @@ def test_works_with_any() -> None:
 @pytest.mark.parametrize("decide", [all, any])
 def test_gives_the_answer_of_the_written_way(decide: Any, rate: float) -> None:
     service = Service()
-    a, b, c = (service.check(name, seconds) for name, seconds in zip("abc", (3, 1, 2), strict=True))
+    a, b, c = starmap(service.check, zip("abc", (3, 1, 2), strict=True))
     written = aio.checks(a, b, c)
     tuned = aio.tune(decide, written, parallel=3)
     ask = aio.all if decide is all else aio.any
@@ -147,7 +147,7 @@ def test_gives_the_answer_of_the_written_way(decide: Any, rate: float) -> None:
                 expected, actual = await answer(written, dict(item)), await answer(tuned, item)
                 if expected == "error":
                     # Another way may settle it before it gets to the error.
-                    assert actual in ("error", decide is any)
+                    assert actual in {"error", decide is any}
                 else:
                     assert actual is expected, (way, item)
                 assert len(set(item["finished"])) == len(item["finished"])

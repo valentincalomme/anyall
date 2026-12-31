@@ -24,7 +24,8 @@ def test_groups_agree_with_all_and_any(x: int) -> None:
 
 def test_stops_at_the_first_decisive_check() -> None:
     def explode(x: int) -> bool:
-        raise AssertionError("should not run")
+        msg = "should not run"
+        raise AssertionError(msg)
 
     assert every(positive, explode)(-1) is False
     assert some(positive, explode)(1) is True

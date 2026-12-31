@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, TypeVar, overload
 
 Predicate = Callable[[Any], Any]
@@ -73,24 +73,26 @@ def dependencies_of(predicate: Predicate) -> set[Predicate]:
 class Group:
     """Checks that count as one check, to nest inside others."""
 
-    def __init__(self, checks: tuple[Predicate, ...], *, decisive: bool, name: str | None):
+    def __init__(self, checks: Sequence[Predicate], *, decisive: bool, name: str | None) -> None:
         if len(set(checks)) != len(checks):
-            raise ValueError("the same check appears twice")
+            msg = "the same check appears twice"
+            raise ValueError(msg)
         for predicate in checks:
             if inspect.iscoroutinefunction(predicate):
                 # Its result would be a coroutine, which always counts as a pass.
-                raise TypeError(f"{name_of(predicate)} is async; use aio.checks")
+                msg = f"{name_of(predicate)} is async; use aio.checks"
+                raise TypeError(msg)
         for position, predicate in enumerate(checks):
             too_late = dependencies_of(predicate) & set(checks[position:])
             if too_late:
                 names = ", ".join(sorted(name_of(p) for p in too_late))
-                raise ValueError(f"{name_of(predicate)} must come after {names}")
+                msg = f"{name_of(predicate)} must come after {names}"
+                raise ValueError(msg)
             if decisive and (never := dependencies_of(predicate) & set(checks)):
                 names = ", ".join(sorted(name_of(p) for p in never))
-                raise ValueError(
-                    f"{name_of(predicate)} would never run: any stops as soon as {names} passes"
-                )
-        self.checks = checks
+                msg = f"{name_of(predicate)} would never run: any stops as soon as {names} passes"
+                raise ValueError(msg)
+        self.checks = tuple(checks)
         self.decisive = decisive
         """The result that settles the outcome: False for every, True for some."""
         self.kind = "some" if decisive else "every"

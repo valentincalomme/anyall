@@ -57,8 +57,7 @@ CHECKS = {name: as_check(name, f) for name, f in FILTERS.items()}
 def read(path, count):
     pages = []
     with gzip.open(path, "rt", encoding="utf-8") as lines:
-        for line in islice(lines, count):
-            pages.append(json.loads(line)["text"])
+        pages.extend(json.loads(line)["text"] for line in islice(lines, count))
     return pages
 
 

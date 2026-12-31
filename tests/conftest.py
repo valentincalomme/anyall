@@ -5,7 +5,9 @@ import time
 import pytest
 from clock import Clock
 
-import anyall.aio  # noqa: F401  (loads every module that measures time)
+# This loads every module that measures time, so that the fixture finds them.
+# ruff: ignore[unused-import]
+import anyall.aio
 
 
 @pytest.fixture(autouse=True)

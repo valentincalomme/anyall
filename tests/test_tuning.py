@@ -89,7 +89,7 @@ def test_gives_the_answer_of_the_written_order(decide: Any, rate: float) -> None
             expected, actual = answer(decide, written, item), answer(decide, tuned, item)
             if expected == "error":
                 # Another order may settle it before it gets to the error.
-                assert actual in ("error", decide is any)
+                assert actual in {"error", decide is any}
             else:
                 assert actual is expected, (order, item)
 

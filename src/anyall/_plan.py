@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import random
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableSequence, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from time import perf_counter
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from anyall._checks import Group, cost_of, name_of
 from anyall._data import Data, plain
@@ -18,6 +19,9 @@ from anyall._tree import Ask, Split, Test, Tree, Unseen
 
 Price = tuple[float, float]
 """What is minimised, then what breaks ties: time and cost, or cost and time."""
+
+Answers = tuple[bool | None, ...]
+"""The answer to each test so far. The search uses it as a key, so it has to be a tuple."""
 
 MAX_STATES = 30_000
 
@@ -86,10 +90,10 @@ def _candidate_tests(rows: Sequence[Row], split: Mapping[str, Callable[[Any], An
             counts: dict[Any, int] = defaultdict(int)
             for value in values:
                 counts[value] += 1
-            common = sorted(counts, key=lambda v: (-counts[v], repr(v)))[:5]
-            tests += [
-                Test(name, measure, False, v) for v in (common[:1] if len(counts) == 2 else common)
-            ]
+            first, *others = sorted(counts, key=lambda v: (-counts[v], repr(v)))
+            # With two values, a test for the one says enough about the other.
+            useful = [first] if len(others) == 1 else [first, *others[:4]]
+            tests += [Test(name, measure, False, v) for v in useful]
     return tests
 
 
@@ -121,12 +125,12 @@ class Search:
         by_cost: bool,
         splits: int,
         smallest: int,
-    ):
+    ) -> None:
         self.formula = formula
         self.tests = tests
         self.splits = splits
         self.smallest = smallest
-        self.found: dict[tuple[Known, tuple[bool | None, ...]], tuple[Price, Tree]] = {}
+        self.found: dict[tuple[Known, Answers], tuple[Price, Tree]] = {}
         costs = [cost_of(predicate) for predicate in formula.checks]
 
         def price(seconds: float, cost: float) -> Price:
@@ -164,7 +168,7 @@ class Search:
         return self._best(self.formula.nothing_known, (None,) * len(self.tests), self.patterns)[1]
 
     def _best(
-        self, known: Known, answers: tuple[bool | None, ...], members: list[Pattern]
+        self, known: Known, answers: Answers, members: Sequence[Pattern]
     ) -> tuple[Price, Tree]:
         settled = self.formula.root.value(known)
         if settled is not None:
@@ -175,9 +179,8 @@ class Search:
         if key in self.found:
             return self.found[key]
         if len(self.found) > MAX_STATES:
-            raise ValueError(
-                "too many checks or properties to plan; plan smaller groups separately"
-            )
+            msg = "too many checks or properties to plan; plan smaller groups separately"
+            raise ValueError(msg)
 
         best: tuple[Price, Tree] | None = None
         open_checks = self.formula.root.open_checks(known)
@@ -207,8 +210,8 @@ class Search:
     def _best_split(
         self,
         known: Known,
-        answers: tuple[bool | None, ...],
-        members: list[Pattern],
+        answers: Answers,
+        members: Sequence[Pattern],
         best: tuple[Price, Tree] | None,
     ) -> tuple[Price, Tree] | None:
         measured = {t.name for t, a in zip(self.tests, answers, strict=True) if a is not None}
@@ -289,7 +292,7 @@ class Plan(Data):
     Experimental: this can change in any release.
     """
 
-    kind = "plan"
+    kind: ClassVar[str] = "plan"
 
     group: Group
     formula: Formula
@@ -302,6 +305,8 @@ class Plan(Data):
     samples: int
 
     @property
+    # A plan can be used where a function can, and those have a name.
+    # ruff: ignore[bad-dunder-method-name]
     def __name__(self) -> str:
         return name_of(self.group)
 
@@ -325,14 +330,21 @@ class Plan(Data):
         return "\n".join(lines)
 
     def _write(
-        self, tree: Tree, known: Known, depth: int, measured: frozenset[str], lines: list[str]
+        self,
+        tree: Tree,
+        known: Known,
+        depth: int,
+        measured: AbstractSet[str],
+        lines: MutableSequence[str],
     ) -> None:
         pad = "    " * depth
         if isinstance(tree, Unseen):
             note = "" if tree is self.tree else "  # not seen in the sample"
-            for part in self.formula.root.parts:
-                if part.value(known) is None:
-                    lines.append(f"{pad}yield {describe_part(part.predicate)}(x){note}")
+            lines.extend(
+                f"{pad}yield {describe_part(part.predicate)}(x){note}"
+                for part in self.formula.root.parts
+                if part.value(known) is None
+            )
         elif isinstance(tree, Split):
             name = tree.test.name
             variable = _variable(tree.test)
@@ -410,8 +422,10 @@ class Plan(Data):
             rows.append(("cost", f"{self.before.cost:.4g}", f"{self.after.cost:.4g}"))
         return "\n".join(
             [
-                f"{name_of(self.group)}: {self.saving:.0%} less {self.minimise}, "
-                f"checked on {self.samples:,} samples",
+                (
+                    f"{name_of(self.group)}: {self.saving:.0%} less {self.minimise}, "
+                    f"checked on {self.samples:,} samples"
+                ),
                 "",
                 *table(rows),
                 "",
@@ -449,10 +463,11 @@ def plan(
     properties = dict(split or {})
     rng = random.Random(0)
     rows = [_record(formula, properties, item, rng) for item in samples]
-    if len(rows) < 2:
-        raise ValueError("a plan takes at least two samples")
     rng.shuffle(rows)  # inputs often follow a pattern, such as every other one failing
     learned, held_out = rows[::2], rows[1::2]
+    if not held_out:
+        msg = "a plan takes at least two samples"
+        raise ValueError(msg)
 
     def search(tests: Sequence[Test]) -> Tree:
         return Search(

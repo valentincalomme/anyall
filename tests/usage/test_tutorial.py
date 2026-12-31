@@ -131,7 +131,7 @@ def test_tutorial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # --8<-- [start:json]
     from pathlib import Path
 
-    Path("profile.json").write_text(result.json(indent=2))
+    Path("profile.json").write_text(result.json(indent=2), encoding="utf-8")
     # --8<-- [end:json]
 
 

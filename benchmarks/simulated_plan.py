@@ -9,6 +9,7 @@ every call.
 """
 
 import json
+import operator
 import random
 from collections import Counter
 
@@ -64,7 +65,7 @@ def main():
     fresh = [message(rng) for _ in range(20_000)]
     order = plan(all, reply_checks, samples, minimise="cost")
     tree = plan(
-        all, reply_checks, samples, split={"length": lambda m: m["length"]}, minimise="cost"
+        all, reply_checks, samples, split={"length": operator.itemgetter("length")}, minimise="cost"
     )
     print(profile(all, reply_checks, samples), tree, sep="\n\n")
     expected, results = {}, {}

@@ -1,0 +1,34 @@
+# Added to the settings for all code
+extend = "../.config/ruff.toml"
+
+[lint]
+ignore = [
+    # The error of a check is a result like any other, whatever its type
+    "catch-exception-or-base-exception",
+
+    # The modules are private to the package and not to each other
+    "private-member-access",
+
+    # Only private functions take these by position. Those that users call want a name.
+    "boolean-annotated-positional-parameter",
+    "boolean-positional-value-in-call",
+
+    # Tells the type checker what the code above it already made sure of
+    "assert",
+
+    # Chance decides what to measure. It keeps no secrets.
+    "suspicious-non-cryptographic-random-usage",
+
+    # A limit on these leads to worse code. Reading source code is one long list of cases, and
+    # splitting that up only moves the cases. Settings have a name and a default.
+    "complex-structure",
+    "too-many-branches",
+    "too-many-parameters",
+    "too-many-positional-parameters",
+    "too-many-return-statements",
+]
+
+[lint.per-file-ignores]
+"anyall/__main__.py" = ["print"] # The only module that prints
+# `aio.all` and `aio.any` are named after what they replace
+"anyall/aio.py" = ["builtin-variable-shadowing"]

@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import operator
 import random
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Set as AbstractSet
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from itertools import combinations
 from time import perf_counter
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from anyall._aio import Checks, Results, call, stages_names, stages_text
 from anyall._checks import Predicate, cost_of
@@ -69,7 +71,7 @@ class Plan(Data):
     Experimental: this can change in any release.
     """
 
-    kind = "aio.plan"
+    kind: ClassVar[str] = "aio.plan"
 
     decide: Literal["all", "any"]
 
@@ -163,9 +165,10 @@ async def plan(
     items = list(samples)
     rng.shuffle(items)
     rows = [await record(checks, item, rng) for item in items]
-    if len(rows) < 2:
-        raise ValueError("a plan takes at least two samples")
     learned, held_out = rows[::2], rows[1::2]
+    if not held_out:
+        msg = "a plan takes at least two samples"
+        raise ValueError(msg)
 
     current = ways.option(ways.written, held_out)
     options = [ways.option(way, held_out) for way in ways.search(learned, parallel)]
@@ -176,10 +179,11 @@ async def plan(
     within = [o for o in options if fits(o)]
     if not within:
         fewest = min(options, key=lambda o: (o.cost, o.calls))
-        raise ValueError(
+        msg = (
             f"no way to stay within the limits; the least is {fewest.calls:.2f} calls "
             f"and a cost of {fewest.cost:.4g} per input"
         )
+        raise ValueError(msg)
     if trials:
         chosen_to_time = _spread(within, trials)
 
@@ -202,12 +206,14 @@ async def plan(
 class Ways:
     """The ways to run some checks, and what each would have done on recorded inputs."""
 
-    def __init__(self, decide: Decide, checks: Checks):
+    def __init__(self, decide: Decide, checks: Checks) -> None:
         self.decisive = decisive_result(decide)
         if len(checks.checks) > MAX_CHECKS:
-            raise ValueError(f"this handles up to {MAX_CHECKS} checks")
+            msg = f"this handles up to {MAX_CHECKS} checks"
+            raise ValueError(msg)
         if self.decisive and any(checks.needs(check) for check in checks.checks):
-            raise ValueError("any stops when a check passes, so none can rely on another passing")
+            msg = "any stops when a check passes, so none can rely on another passing"
+            raise ValueError(msg)
         self.checks = checks
         position = {check: i for i, check in enumerate(checks.checks)}
         self.written: Stages = tuple(tuple(position[c] for c in s) for s in checks.stages)
@@ -306,7 +312,7 @@ def _raises(stages: Stages, row: Row, decisive: bool) -> bool:
 
 def _options(
     rows: Sequence[Row],
-    needs: Sequence[set[int]],
+    needs: Sequence[AbstractSet[int]],
     prices: Sequence[float],
     written: Stages,
     decisive: bool,
@@ -353,10 +359,10 @@ def _subsets(items: Sequence[int], largest: int) -> Iterator[tuple[int, ...]]:
         yield from combinations(items, size)
 
 
-def _undominated(found: list[tuple[float, float, Stages]]) -> list[tuple[float, float, Stages]]:
+def _undominated(found: Iterable[tuple[float, float, Stages]]) -> list[tuple[float, float, Stages]]:
     """From cheap to fast, leaving out what costs more without being faster."""
     kept: list[tuple[float, float, Stages]] = []
-    for candidate in sorted(found, key=lambda f: (f[1], f[0], f[2])):
+    for candidate in sorted(found, key=operator.itemgetter(1, 0, 2)):
         if not kept or candidate[0] < kept[-1][0] * 0.99:
             kept.append(candidate)
     return kept
@@ -377,12 +383,14 @@ async def compare(
     """
     decisive = decisive_result(decide)
     items = list(samples)
-    if len(items) < 2:
-        raise ValueError("a comparison takes at least two inputs")
+    before, after = items[::2], items[1::2]
+    if not after:
+        msg = "a comparison takes at least two inputs"
+        raise ValueError(msg)
 
     return Comparison(
-        await _mean_seconds(decisive, current, items[::2], clients),
-        await _mean_seconds(decisive, other, items[1::2], clients),
+        await _mean_seconds(decisive, current, before, clients),
+        await _mean_seconds(decisive, other, after, clients),
     )
 
 

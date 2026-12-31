@@ -191,14 +191,15 @@ class TunedResults(Results):
         except Exception:
             # The written way may have stopped earlier, and so never have raised
             # this. Run those checks to give the answer it would give.
-            for stage in self._tuned.ways.checks.stages:
+            # One of the stages has the check that raised, so this never gets past the last.
+            stages = iter(self._tuned.ways.checks.stages)
+            while decisive not in self._known.values():
+                stage = next(stages)
                 for check in stage:
                     if self._can_run(check) and decisive not in self._known.values():
                         await self._run([check], decisive)
                 self._raise_error_in(stage, decisive)
-                if decisive in self._known.values():
-                    return decisive
-            raise
+            return decisive
 
     def _all_known(self) -> bool:
         return len(self._known) == len(self._checks.checks)
@@ -399,7 +400,7 @@ class TunedChecks:
     def _compare_with_normal(self, now: float) -> None:
         if self._normal is None:
             self._normal = now
-        elif max(now, self._normal) > MOVED * min(now, self._normal):
+        elif moved(self._normal, now):
             # Something changed, so old statistics no longer predict anything.
             self._observed.clear()
             self._forget_trials()

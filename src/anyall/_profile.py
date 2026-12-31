@@ -253,7 +253,7 @@ class Recording:
             return spent, settled
 
         order = _exact(size, step) if size <= max_exact else _greedy(size, step)
-        if order is None or self.total_seconds(order) >= self.total_seconds(written):
+        if self.total_seconds(order) >= self.total_seconds(written):
             return written
         return order
 
@@ -264,9 +264,14 @@ class Recording:
 
 
 Step = Callable[[frozenset[int], int], "tuple[float, int] | None"]
+"""What running a check adds after some others, or None if it can't come next.
+
+One always can: the first in the written order that is left. Everything before it has run, so
+it has what it needs, and if it raises an error, then the written order raises it too.
+"""
 
 
-def _exact(size: int, step: Step) -> tuple[int, ...] | None:
+def _exact(size: int, step: Step) -> tuple[int, ...]:
     """Cheapest way to have run each set of checks, built up one check at a time.
 
     The time a check adds depends on which checks ran before it, not on their
@@ -284,22 +289,20 @@ def _exact(size: int, step: Step) -> tuple[int, ...] | None:
                 if key not in following or candidate < following[key]:
                     following[key] = candidate
         layer = following
-    return min(layer.values())[1] if layer else None
+    return min(layer.values())[1]
 
 
-def _greedy(size: int, step: Step) -> tuple[int, ...] | None:
+def _greedy(size: int, step: Step) -> tuple[int, ...]:
     """Keep picking the check with the least time per input settled."""
     order: tuple[int, ...] = ()
     while len(order) < size:
         done = frozenset(order)
-        ranked = [
+        ranked = (
             (spent / settled if settled else float("inf"), i)
             for i in range(size)
             if i not in done and (outcome := step(done, i)) is not None
             for spent, settled in [outcome]
-        ]
-        if not ranked:
-            return None
+        )
         order = (*order, min(ranked)[1])
     return order
 

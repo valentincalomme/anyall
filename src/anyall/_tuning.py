@@ -7,6 +7,7 @@ import random
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import takewhile
 from threading import Lock
 from time import monotonic, perf_counter
 from typing import Any, ClassVar, Literal
@@ -163,9 +164,7 @@ class TunedResults(Results):
 
     def _written_order_stops_before(self, failing: Node) -> bool:
         decisive = self._tuned.decisive
-        for part in self._formula.root.parts:
-            if part is failing:
-                return False
+        for part in takewhile(lambda part: part is not failing, self._formula.root.parts):
             while part.value(self._known) is None:
                 ready = [i for i in part.open_checks(self._known) if self._can_run(i)]
                 if not ready:

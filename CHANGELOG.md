@@ -1,10 +1,12 @@
 # Changelog
 
-What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md).
+What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md). The changes for the next release are in [changes](https://github.com/valentincalomme/anyall/tree/main/changes).
 
-## Unreleased
+<!-- towncrier release notes start -->
 
-The first release.
+## 0.1.0rc0 (2026-12-28)
+
+The first release, to try out.
 
 ### Added
 

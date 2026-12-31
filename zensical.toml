@@ -5,25 +5,29 @@ site_description = "Hobby project: find a good order for the checks in all and a
 docs_dir = "docs"
 watch = ["tests/usage", "CHANGELOG.md"]
 nav = [
-  { "Home" = "index.md" },
-  { "Getting started" = "start.md" },
-  { "Tutorial" = "tutorial.md" },
-  { "Common patterns" = "patterns.md" },
-  { "Guides" = [
-    { "Move to checks" = "migrate.md" },
-    { "Profile your checks" = "guide.md" },
-    { "Plan paid and slow checks" = "plans.md" },
-    { "Fan out or wait" = "async.md" },
-    { "Self-tuning" = "self-tuning.md" },
-    { "Use results as data" = "data.md" },
-  ] },
-  { "Reference" = "reference.md" },
-  { "Stable and experimental" = "stability.md" },
-  { "Background" = [
-    { "How it works" = "how-it-works.md" },
-    { "Results" = "results.md" },
-  ] },
-  { "Changelog" = "changelog.md" },
+    { "Home" = "index.md" },
+    { "Getting started" = "start.md" },
+    { "Tutorial" = "tutorial.md" },
+    { "Common patterns" = "patterns.md" },
+    { "Guides" = [
+        { "Move to checks" = "migrate.md" },
+        { "Profile your checks" = "guide.md" },
+        { "Plan paid and slow checks" = "plans.md" },
+        { "Fan out or wait" = "async.md" },
+        { "Self-tuning" = "self-tuning.md" },
+        { "Use results as data" = "data.md" },
+    ] },
+    { "Reference" = "reference.md" },
+    { "Stable and experimental" = "stability.md" },
+    { "Background" = [
+        { "How it works" = "how-it-works.md" },
+        { "Results" = "results.md" },
+    ] },
+    { "Contributing" = [
+        { "Commits and pull requests" = "contributing/pull-requests.md" },
+        { "Release a version" = "contributing/releasing.md" },
+    ] },
+    { "Changelog" = "changelog.md" },
 ]
 
 [project.theme]

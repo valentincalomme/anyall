@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/github/license/valentincalomme/anyall)](https://github.com/valentincalomme/anyall/blob/main/LICENSE)
 
 [![CI](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml)
-[![Test coverage](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvalentincalomme%2Fanyall%2Fmain%2Fpyproject.toml&query=%24.tool.coverage.report.fail_under&prefix=%E2%89%A5%20&suffix=%25&label=coverage&color=brightgreen)](https://github.com/valentincalomme/anyall/blob/main/CONTRIBUTING.md#commands)
+[![Test coverage](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvalentincalomme%2Fanyall%2Fmain%2F.config%2Fcoverage.toml&query=%24.report.fail_under&prefix=%E2%89%A5%20&suffix=%25&label=coverage&color=brightgreen)](https://github.com/valentincalomme/anyall/blob/main/CONTRIBUTING.md)
 [![ty](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json)](https://github.com/astral-sh/ty)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)

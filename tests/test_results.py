@@ -1,8 +1,9 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from typing import Any
 
 import pytest
 
-from anyall import check, checks, some
+from anyall import check, checks, every, some, tune
 
 
 @check
@@ -72,7 +73,8 @@ def test_shows_every_failure_not_only_the_first() -> None:
 def test_showing_the_results_runs_nothing() -> None:
     results = number_checks(-3)
     assert not all(results)
-    assert "skipped  shape" in repr(results)
+    assert "skipped  shape" in str(results)
+    assert repr(results) == "<results of checks: 1 passed, 1 failed, 1 skipped>"
 
 
 def test_a_check_does_not_run_without_what_it_relies_on() -> None:
@@ -110,3 +112,60 @@ def test_explaining_an_error_that_does_not_matter_keeps_the_answer() -> None:
     assert all(results)
     assert "error" in str(results.explain())
     assert all(results)
+
+
+async def is_reachable(_: object) -> bool:
+    return False
+
+
+def broken(_: object) -> bool:
+    raise ValueError("no connection")
+
+
+@pytest.mark.parametrize("decide", [all, any])
+@pytest.mark.parametrize("tuned", [False, True], ids=["as written", "tuned"])
+def test_explaining_first_does_not_turn_an_error_into_an_answer(
+    decide: Callable[[Iterable[object]], bool], tuned: bool
+) -> None:
+    """A later check would settle it, but `decide` never gets that far without `explain`."""
+    later = is_even if decide is any else is_big
+    written = checks(broken, later)
+    results = tune(decide, written, explore=0)(2) if tuned else written(2)
+    results.explain()
+    with pytest.raises(ValueError, match="no connection"):
+        decide(results)
+
+
+def test_a_check_that_raised_an_error_does_not_run_again() -> None:
+    ran = []
+
+    def paid(_: object) -> bool:
+        ran.append("paid")
+        raise ValueError("no connection")
+
+    results = checks(paid)(1)
+    for _ in range(2):
+        with pytest.raises(ValueError, match="no connection"):
+            all(results)
+    results.explain()
+    assert ran == ["paid"]
+
+
+@pytest.mark.parametrize("group", [checks, some, every])
+def test_an_async_check_in_disguise_never_counts_as_a_pass(group: Callable[..., Any]) -> None:
+    """A coroutine is true in Python, so forgetting to wait for it looks like a pass."""
+    hidden = group(lambda x: is_reachable(x))
+    with pytest.raises(TypeError, match=r"async; use aio\.checks"):
+        all(hidden(1)) if group is checks else hidden(1)
+
+
+def test_a_lambda_is_shown_by_its_place_in_the_code() -> None:
+    """Lambdas have no name of their own, and several of them would look the same."""
+    first = checks(
+        lambda x: x > 0,
+        lambda x: x > 5,
+    )(3).explain()
+    names = [part.name for part in first.parts]
+    assert all(name.startswith("<lambda> at test_results.py:") for name in names), names
+    assert first.failed == names[1:]
+    assert len(set(names)) == 2, names

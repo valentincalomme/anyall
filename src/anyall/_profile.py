@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from time import perf_counter
 from typing import Any
 
-from anyall._checks import Group, dependencies_of, name_of
+from anyall._checks import Group, dependencies_of, name_of, passes
 from anyall._data import Data, Status
 from anyall._report import duration, table
 from anyall._results import Checks, Decide, decisive_result
@@ -44,6 +44,12 @@ class CheckStats:
         """Seconds spent per outcome settled. Lower should run earlier."""
         return self.seconds / self.decided if self.decided else float("inf")
 
+
+OVERHEAD = 5e-6
+"""Seconds per input that `checks` adds to a plain expression, for a few checks.
+
+`benchmarks/overhead.py` measures it. It only decides whether the report gives a warning.
+"""
 
 MAX_RELATIONS = 5
 """How many relations the report shows."""
@@ -387,7 +393,7 @@ def record(group: Group, samples: Iterable[Any]) -> Recording:
                 continue
             start = perf_counter()
             try:
-                result = DECIDED if bool(predicate(item)) is group.decisive else UNDECIDED
+                result = DECIDED if passes(predicate, item) is group.decisive else UNDECIDED
             except Exception:
                 result = RAISED
             seconds[i] = perf_counter() - start
@@ -488,6 +494,11 @@ def _report(result: Profile) -> str:
     else:
         lines.append(f"best order     {duration(result.after)}  ({result.saving:.0%} less time)")
         lines += ["", f"suggested: {result.best!r}"]
+        if result.before - result.after < OVERHEAD:
+            lines.append(
+                "note: this saves less than the few microseconds that checks() itself adds; "
+                "for checks this quick, plain `and` or `or` is faster"
+            )
     if relations := result.relations:
         lines += ["", "related checks"]
         lines += [f"  {relation}" for relation in relations[:MAX_RELATIONS]]

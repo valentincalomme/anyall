@@ -1,15 +1,15 @@
-/* The green of the logo, for buttons, links and the active page */
+/* The blue of the logo, darker so that text stays readable, for buttons, links and the active page */
 :root > * {
-  --md-primary-fg-color: #007a68;
-  --md-primary-fg-color--light: #00a88f;
-  --md-primary-fg-color--dark: #005c4e;
-  --md-accent-fg-color: #007a68;
-  --md-typeset-a-color: #007a68;
+  --md-primary-fg-color: #0b5cad;
+  --md-primary-fg-color--light: #1ea1ff;
+  --md-primary-fg-color--dark: #083f78;
+  --md-accent-fg-color: #0b5cad;
+  --md-typeset-a-color: #0b5cad;
 }
 
 [data-md-color-scheme="slate"] {
-  --md-accent-fg-color: #3fd6bd;
-  --md-typeset-a-color: #3fd6bd;
+  --md-accent-fg-color: #6cc0ff;
+  --md-typeset-a-color: #6cc0ff;
 }
 
 /* The top of the home page */

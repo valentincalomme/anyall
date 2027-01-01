@@ -1,6 +1,6 @@
 # anyall
 
-<img src="https://valentincalomme.github.io/anyall/assets/logo.png" alt="Logo of anyall: a clipboard with a list of checks, where one moved to the front" width="180">
+<img src="https://valentincalomme.github.io/anyall/assets/logo.png" alt="Logo of anyall: a clipboard with a list of checks, where arrows move one to the top" width="180">
 
 [![PyPI](https://img.shields.io/pypi/v/anyall)](https://pypi.org/project/anyall/)
 [![Python versions](https://img.shields.io/pypi/pyversions/anyall)](https://pypi.org/project/anyall/)

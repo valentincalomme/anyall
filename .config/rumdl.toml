@@ -4,6 +4,8 @@ flavor = "mkdocs" # Zensical reads the same Markdown
 disable = [
     # A paragraph is one line, so that a diff shows which one changed
     "line-length",
+    # The headings of the Python reference come from the code. `just docs` finds dead links too.
+    "link-fragments",
 ]
 
 [per-file-ignores]

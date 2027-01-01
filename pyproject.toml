@@ -37,7 +37,10 @@ dev = [
     { include-group = "lint" },
     { include-group = "test" },
 ]
-docs = ["zensical >= 0.1.8"]
+docs = [
+    "mkdocstrings-python >= 2.0.12", # Makes the Python reference from the docstrings
+    "zensical >= 0.1.8",
+]
 lint = [
     "actionlint-py >= 1.7.12.25", # Checks the workflows of GitHub
     "ast-grep-cli >= 0.51.4", # Checks what Ruff has no rule for, see .config/ast-grep.yml

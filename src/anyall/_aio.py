@@ -6,6 +6,7 @@ import asyncio
 import inspect
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from itertools import chain
 from typing import Any, NoReturn
 
 from anyall._checks import Predicate, dependencies_of, name_of
@@ -23,6 +24,9 @@ def together(*checks: Predicate) -> Together:
     """Run these checks at the same time, inside `aio.checks`.
 
     Experimental: this can change in any release.
+
+    Args:
+        checks: Functions, of which some are async.
     """
     return Together(checks)
 
@@ -34,9 +38,11 @@ class Checks:
     """
 
     def __init__(self, stages: Iterable[Iterable[Predicate]], name: str | None = None) -> None:
-        self.stages = tuple(tuple(stage) for stage in stages)
+        self.stages: tuple[tuple[Predicate, ...], ...] = tuple(map(tuple, stages))
+        """The checks, as groups that run after each other."""
         self.__name__ = name or "checks"
-        self.checks = tuple(check for stage in self.stages for check in stage)
+        self.checks: tuple[Predicate, ...] = tuple(chain.from_iterable(self.stages))
+        """All checks, in order."""
         if len(set(self.checks)) != len(self.checks):
             msg = "the same check appears twice"
             raise ValueError(msg)
@@ -73,6 +79,10 @@ def checks(*parts: Predicate | Together, name: str | None = None) -> Checks:
     Experimental: this can change in any release.
 
     They run one by one in this order, except for those inside `together(...)`.
+
+    Args:
+        parts: Functions, of which some are async, or what `aio.together` returns.
+        name: Shown in reports, `"checks"` by default.
     """
     stages = [part.checks if isinstance(part, Together) else (part,) for part in parts]
     return Checks([stage for stage in stages if stage], name)

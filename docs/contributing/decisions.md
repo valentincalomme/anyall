@@ -97,6 +97,6 @@ It is a *working choice* that using such a part gives no warning when your code 
 
 *Working choice.* In tests, `sleep` moves a fake clock forward instead of waiting. A busy machine then can't change the outcome, and the tests take seconds. The price is that they say nothing about real speed. The scripts in `benchmarks` measure that, and are run by hand.
 
-### The Python reference is written by hand
+### The Python reference is made from the docstrings
 
-*Working choice.* It can then explain what belongs together, in tables. The price is that it repeats names and arguments from the code, so tests compare those and fail when something public is missing.
+*Working choice*, the same as in slimify. A name, argument or attribute is then explained once, where it is written, and editors and `help()` show the same text. [mkdocstrings](https://mkdocstrings.github.io) makes the page. Its groups and their order are still written by hand, so that what belongs together stays together. The price is that a docstring can't link to a guide, and about ten more packages for those who build the documentation.

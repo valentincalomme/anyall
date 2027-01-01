@@ -63,6 +63,7 @@ Users import everything from `anyall` and `anyall.aio`. The other modules start 
 
 - Examples come from `tests/usage`, so that they always work. Add a new one there between `[start:name]` and `[end:name]`, and include it in the page. A page has no Python code of its own.
 - What an example prints is compared with the page in `tests/test_printed.py`. Measured numbers can differ, because the tests use the fake clock.
+- The text in the [Python reference](../reference/python.md) comes from the docstrings in `src/anyall`. The page itself lists the names, and which of their attributes are internal. Explain every argument under `Args:`, and every attribute in a text below it.
 - The options in [Commands](../reference/commands.md) come from `src/anyall/__main__.py`. To change a text there, change the help of the option.
 - The README is also shown on GitHub and PyPI, which can't include files. It holds a copy of an example, and a test fails when that differs.
 - Say what a feature costs, and when it doesn't help. Numbers come from a script in `benchmarks`.

@@ -1,4 +1,12 @@
+---
+render_macros: true
+---
+
 # Self-tuning
+
+{# The numbers come from benchmarks/results.json, which the scripts next to it write. #}
+{% set drift = results.drift %}
+{% set moving = results.async_drift %}
 
 !!! warning "Experimental"
     `tune` and `aio.tune` can change in any release. See [Stable and experimental](../stability.md).
@@ -45,12 +53,12 @@ This test checks new accounts against a SQLite table and a list of blocked words
 
 | Phase | Fixed order | Self-tuning | Always the best order |
 | --- | --- | --- | --- |
-| 200 accounts | 15.3 µs | 17.6 µs | 15.3 µs |
-| 20,000 accounts | 381 µs | 283 µs | 273 µs |
-| 20,000 accounts, with an index | 11.5 µs | 14.2 µs | 11.5 µs |
+| 200 accounts | {{ number(drift["200 accounts"].fixed_us, 1) }} µs | {{ number(drift["200 accounts"].self_tuning_us, 1) }} µs | {{ number(drift["200 accounts"].best_us, 1) }} µs |
+| 20,000 accounts | {{ number(drift["20,000 accounts"].fixed_us) }} µs | {{ number(drift["20,000 accounts"].self_tuning_us) }} µs | {{ number(drift["20,000 accounts"].best_us) }} µs |
+| 20,000 accounts, with an index | {{ number(drift["with an index"].fixed_us, 1) }} µs | {{ number(drift["with an index"].self_tuning_us, 1) }} µs | {{ number(drift["with an index"].best_us, 1) }} µs |
 
 - **It can help** when checks take a good part of a millisecond or more, and their speed or results change over time.
-- **It makes things slower** when all checks together take a few microseconds. In the first and last phase it was 15% and 23% slower than the best fixed order.
+- **It makes things slower** when all checks together take a few microseconds. In the first and last phase it was {{ change(drift["200 accounts"].best_us, drift["200 accounts"].self_tuning_us) }} and {{ change(drift["with an index"].best_us, drift["with an index"].self_tuning_us) }} slower than the best fixed order.
 - If nothing changes over time, write a good order once, by hand or with `profile`. That costs nothing afterwards.
 
 ## The answer stays the same
@@ -62,7 +70,7 @@ This test checks new accounts against a SQLite table and a list of blocked words
 ## Limits
 
 - Statistics are in memory. Every process learns for itself and starts again from the written order after a restart.
-- It takes a while to notice a change: 400 and 5,000 inputs in the test above. A higher `explore` or a smaller `window` makes it faster.
+- It takes a while to notice a change: {{ number(drift["20,000 accounts"].changed_after) }} and {{ number(drift["with an index"].changed_after) }} inputs in the test above. A higher `explore` or a smaller `window` makes it faster.
 - Checks must be read-only, because exploring runs checks that would normally be skipped.
 - It chooses one order for all inputs. It does not split on properties of the input.
 
@@ -100,10 +108,10 @@ The same four queries as in [Fan out or wait](async.md#what-to-expect) ran on a 
 
 | Phase | Written order | Plan made for this phase | Self-tuning, first half | Self-tuning, second half |
 | --- | --- | --- | --- | --- |
-| 5 ms away, one order at a time | 21.6 ms | 8.5 ms | 21.7 ms | 12.1 ms |
-| 5 ms away, 16 at a time | 26.0 ms | 19.3 ms | 21.6 ms | 21.6 ms |
-| Same machine, 16 at a time | 12.8 ms | 10.9 ms | 17.8 ms | 13.0 ms |
-| Same machine, one at a time | 2.9 ms | 2.7 ms | 2.8 ms | 2.7 ms |
+| 5 ms away, one order at a time | {{ number(moving["5 ms away, 1 at a time"].written_ms, 1) }} ms | {{ number(moving["5 ms away, 1 at a time"].plan_ms, 1) }} ms | {{ number(moving["5 ms away, 1 at a time"].first_half_ms, 1) }} ms | {{ number(moving["5 ms away, 1 at a time"].second_half_ms, 1) }} ms |
+| 5 ms away, 16 at a time | {{ number(moving["5 ms away, 16 at a time"].written_ms, 1) }} ms | {{ number(moving["5 ms away, 16 at a time"].plan_ms, 1) }} ms | {{ number(moving["5 ms away, 16 at a time"].first_half_ms, 1) }} ms | {{ number(moving["5 ms away, 16 at a time"].second_half_ms, 1) }} ms |
+| Same machine, 16 at a time | {{ number(moving["0 ms away, 16 at a time"].written_ms, 1) }} ms | {{ number(moving["0 ms away, 16 at a time"].plan_ms, 1) }} ms | {{ number(moving["0 ms away, 16 at a time"].first_half_ms, 1) }} ms | {{ number(moving["0 ms away, 16 at a time"].second_half_ms, 1) }} ms |
+| Same machine, one at a time | {{ number(moving["0 ms away, 1 at a time"].written_ms, 1) }} ms | {{ number(moving["0 ms away, 1 at a time"].plan_ms, 1) }} ms | {{ number(moving["0 ms away, 1 at a time"].first_half_ms, 1) }} ms | {{ number(moving["0 ms away, 1 at a time"].second_half_ms, 1) }} ms |
 
 - When the database was far away it learned to run everything together, after about 1,300 orders.
 - **It can also be slower than doing nothing.** In the third phase it kept running everything together for a while, although that had become the wrong choice.

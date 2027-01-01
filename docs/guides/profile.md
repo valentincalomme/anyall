@@ -1,4 +1,12 @@
+---
+render_macros: true
+---
+
 # Profile your checks
+
+{# The numbers come from benchmarks/results.json, which the scripts next to it write. #}
+{% set usual = results.extracted_pages["as in the pipeline"] %}
+{% set fastest = results.extracted_pages.fastest %}
 
 A profile measures your checks and suggests an order. The examples on this page use these checks:
 
@@ -43,7 +51,7 @@ If the other check failed, this one does not run and gives no result. That suits
 
 A check that edits its input changes what the next check sees. Another order can then give another answer, and the package cannot notice that. This also holds for plans, async checks and self-tuning.
 
-It happens in real code. Four text filters behind the FineWeb dataset run one after the other, and one of them removes lines from the text. The [fastest order](results.md#the-same-filters-as-the-real-pipeline-runs-them) took 34% less time, but changed 3.6% of the pages that were kept.
+It happens in real code. Four text filters behind the FineWeb dataset run one after the other, and one of them removes lines from the text. The [fastest order](results.md#the-same-filters-as-the-real-pipeline-runs-them) took {{ change(usual.ms_per_page, fastest.ms_per_page) }} less time, but changed {{ percent((fastest.lost + fastest.added) / usual.kept, 1) }} of the pages that were kept.
 
 Split such a function in two: a check that only looks, and a step that edits the input afterwards. If that is not possible, keep the order you have.
 

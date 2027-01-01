@@ -16,7 +16,6 @@ Add --without=fineweb_quality to leave a filter out.
 
 import gzip
 import json
-import statistics
 import subprocess
 import sys
 from itertools import islice
@@ -29,6 +28,7 @@ from datatrove.pipeline.filters import (
     GopherQualityFilter,
     GopherRepetitionFilter,
 )
+from results import save
 
 from anyall import checks, profile
 
@@ -88,7 +88,7 @@ def main():
     for page in pages[-200:]:  # load the tokenizers before timing anything
         all(group(page))
     result = profile(all, group, pages[:PROFILED])
-    print(result, file=sys.stderr)
+    print(result)
 
     orders = {
         "current": [c.__name__ for c in group.parts],
@@ -102,24 +102,19 @@ def main():
             runs[name].append(json.loads(output))
     assert len({run["kept"] for each in runs.values() for run in each}) == 1
     seconds = {name: [run["seconds"] for run in each] for name, each in runs.items()}
-    median = {name: statistics.median(each) for name, each in seconds.items()}
-    print(
-        json.dumps(
-            {
-                "orders": orders,
-                "predicted_saving": result.saving,
-                "measured_saving": 1 - median["suggested"] / median["current"],
-                "ms_per_page": {n: [s * 1000 for s in each] for n, each in seconds.items()},
-                "predicted_ms": {
-                    "current": result.before * 1000,
-                    "suggested": result.after * 1000,
-                },
-                "kept": runs["current"][0]["kept"],
-                "pages": FRESH,
-            },
-            indent=2,
-        )
+    save(
+        "web_text",
+        f"without {', '.join(sorted(left_out))}" if left_out else "all four",
+        profiled=PROFILED,
+        pages=FRESH,
+        kept=runs["current"][0]["kept"],
+        predicted_current_ms=result.before * 1000,
+        predicted_suggested_ms=result.after * 1000,
+        current_ms=[s * 1000 for s in seconds["current"]],
+        suggested_ms=[s * 1000 for s in seconds["suggested"]],
+        rejected={s.name: s.rate for s in result.stats},
     )
+    print(f"{seconds}, {orders['suggested']}")
 
 
 if __name__ == "__main__":

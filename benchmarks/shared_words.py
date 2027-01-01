@@ -16,6 +16,7 @@ from time import perf_counter
 from datatrove.data import Document
 from datatrove.utils import text
 from extracted_pages import english_pages, filters
+from results import save
 
 PAGES = 1000
 
@@ -44,6 +45,7 @@ def main():
         not_split = cold[name] / PAGES * 1000
         split = warm[name] / PAGES * 1000
         print(f"{name:12} {not_split:6.2f} ms not yet split  {split:6.2f} ms already split")
+        save("shared_words", name, pages=PAGES, not_split_ms=not_split, split_ms=split)
 
 
 if __name__ == "__main__":

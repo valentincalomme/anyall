@@ -7,6 +7,8 @@ import random
 from time import perf_counter
 from timeit import repeat
 
+from results import save
+
 from anyall import checks, tune
 
 
@@ -30,9 +32,14 @@ fixed = checks(one, two, three)
 usual = tune(all, fixed, explore=0)
 explored = tune(all, fixed, explore=1)
 explored._rate, explored._limit_exploring = 1.0, lambda: None  # explore every input
-print(f"fixed order      {per_call(lambda: all(fixed(7))):6.1f} µs per input")
-print(f"usual input      {per_call(lambda: all(usual(7))):6.1f} µs")
-print(f"explored input   {per_call(lambda: all(explored(7)), 2_000):6.1f} µs, searches included")
+inputs = {
+    "fixed_us": per_call(lambda: all(fixed(7))),
+    "usual_us": per_call(lambda: all(usual(7))),
+    "explored_us": per_call(lambda: all(explored(7)), 2_000),  # searches included
+}
+for name, microseconds in inputs.items():
+    print(f"{name:12} {microseconds:6.1f}")
+save("tuning_overhead", "three checks", **inputs)
 
 for count in (3, 5, 7, 10, 14):
     rng = random.Random(0)
@@ -44,4 +51,6 @@ for count in (3, 5, 7, 10, 14):
     start = perf_counter()
     for _ in range(5):
         tuned._choose_order()
-    print(f"search with {count:2} checks  {(perf_counter() - start) / 5 * 1000:6.1f} ms")
+    search = (perf_counter() - start) / 5 * 1000
+    print(f"search with {count:2} checks  {search:6.1f} ms")
+    save("tuning_overhead", f"search with {count} checks", search_ms=search)

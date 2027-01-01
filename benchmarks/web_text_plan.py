@@ -7,11 +7,11 @@ version profits from another.
     uv run --group bench benchmarks/web_text_plan.py path/to/pages.json.gz [filter to leave out]
 """
 
-import json
 import sys
 from time import perf_counter
 
 from datatrove.utils.text import split_into_parts
+from results import save
 from web_text import FILTERS, group_of, read
 
 from anyall import plan
@@ -28,7 +28,7 @@ def main():
         all(group(page))
     order = plan(all, group, pages[:SAMPLES], gain=0)
     tree = plan(all, group, pages[:SAMPLES], split=PROPERTIES, gain=0)
-    versions = {"written order": group, "best order": order, "tree": tree}
+    versions = {"written order": group, "best order": order, "plan": tree}
     spent = dict.fromkeys(versions, 0.0)
     for page in pages[SAMPLES:]:
         answers = set()
@@ -38,14 +38,21 @@ def main():
             answers.add(all(version(page)))
             spent[name] += perf_counter() - start
         assert len(answers) == 1
-    print(order, tree, sep="\n\n", file=sys.stderr)
+    print(order, tree, sep="\n\n", end="\n\n")
     measured = {name: seconds / FRESH * 1000 for name, seconds in spent.items()}
-    expected = {
-        "written order": tree.before.seconds * 1000,
-        "best order": order.after.seconds * 1000,
-        "tree": tree.after.seconds * 1000,
-    }
-    print(json.dumps({"expected_ms": expected, "measured_ms": measured}, indent=2))
+    print(measured)
+    save(
+        "web_text_plan",
+        f"without {', '.join(sorted(left_out))}" if left_out else "all four",
+        planned=SAMPLES,
+        timed=FRESH,
+        expected_written_ms=tree.before.seconds * 1000,
+        expected_best_ms=order.after.seconds * 1000,
+        expected_plan_ms=tree.after.seconds * 1000,
+        written_ms=measured["written order"],
+        best_ms=measured["best order"],
+        plan_ms=measured["plan"],
+    )
 
 
 if __name__ == "__main__":

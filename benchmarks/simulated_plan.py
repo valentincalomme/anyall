@@ -8,10 +8,11 @@ every call.
     uv run benchmarks/simulated_plan.py
 """
 
-import json
 import operator
 import random
 from collections import Counter
+
+from results import save
 
 from anyall import check, checks, plan, profile, some
 
@@ -68,15 +69,21 @@ def main():
         all, reply_checks, samples, split={"length": operator.itemgetter("length")}, minimise="cost"
     )
     print(profile(all, reply_checks, samples), tree, sep="\n\n")
-    expected, results = {}, {}
     versions = {"written order": reply_checks, "without properties": order, "with length": tree}
     answers = {}
     for name, version in versions.items():
         answers[name], cost, used = spend(version, fresh)
-        results[name] = {"cost": round(cost, 4), "calls": used}
-        expected[name] = version.after.cost if version is not reply_checks else tree.before.cost
+        expected = version.after.cost if version is not reply_checks else tree.before.cost
+        print(f"{name}: expected {expected:.3f}, measured {cost:.3f}, calls {used}")
+        save(
+            "simulated_plan",
+            name,
+            planned=len(samples),
+            timed=len(fresh),
+            expected_cost=expected,
+            cost=cost,
+        )
     assert len({tuple(a) for a in answers.values()}) == 1
-    print(json.dumps({"expected": expected, "measured": results}, indent=2))
 
 
 if __name__ == "__main__":

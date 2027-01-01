@@ -16,6 +16,7 @@ from time import perf_counter
 
 import postgres
 from postgres import order_checks, orders
+from results import save
 
 from anyall import aio
 
@@ -52,10 +53,15 @@ async def main():
         items = orders(rng, count)
         half = count // 2
         print(f"--- {delay} ms away, {clients} at a time")
-        print(f"written      {await mean_ms(order_checks, items[half:], clients):6.2f} ms")
-        print(f"planned      {await mean_ms(planned.best, items[half:], clients):6.2f} ms")
-        print(f"self-tuning  {await mean_ms(tuned, items[:half], clients):6.2f} ms, first half")
-        print(f"self-tuning  {await mean_ms(tuned, items[half:], clients):6.2f} ms, second half")
+        measured = {
+            "written_ms": await mean_ms(order_checks, items[half:], clients),
+            "plan_ms": await mean_ms(planned.best, items[half:], clients),
+            "first_half_ms": await mean_ms(tuned, items[:half], clients),
+            "second_half_ms": await mean_ms(tuned, items[half:], clients),
+        }
+        for name, mean in measured.items():
+            print(f"{name:15} {mean:6.2f}")
+        save("async_drift", f"{delay} ms away, {clients} at a time", orders=count, **measured)
         print(f"plan: {planned.best!r}", tuned.info(), sep="\n", end="\n\n", flush=True)
     await postgres.POOL.close()
 

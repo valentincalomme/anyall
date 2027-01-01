@@ -69,6 +69,10 @@ These are the choices that shape anyall, with their reasons and their price. If 
 
 *Working choice.* A busy service makes every check slow, so the prediction for another way is wrong exactly when it matters. `aio.plan` and `aio.tune` therefore time the best options for real. The price is that a trial can be slower than what you had.
 
+### Measurements are in one file
+
+*Working choice*, the same as in slimify. The scripts in `benchmarks` write their numbers to one file, and the pages read it, with the percentages worked out. The same number was on up to three pages before. The price is that the text of those pages is harder to read on GitHub, which shows the code instead of the numbers.
+
 ## What you can rely on
 
 ### Unsettled parts are experimental, and stay

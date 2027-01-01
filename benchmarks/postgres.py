@@ -12,11 +12,11 @@ This drops and creates tables in a schema called predicate_bench.
 """
 
 import asyncio
-import json
 import random
 import sys
 
 import asyncpg
+from results import save
 
 from anyall import aio
 
@@ -44,6 +44,7 @@ create index on payments (customer);
 """
 
 
+TIMED = 4000  # half of them for each version
 DELAY = float(sys.argv[2]) / 1000 if len(sys.argv) > 2 else 0
 
 
@@ -109,28 +110,30 @@ async def main():
         await order_checks(order).explain()
     samples = orders(rng, 1000)
     predicted = await aio.plan(all, order_checks, samples, trials=0)
-    measured = []
     for clients in (1, 16):
         plans = {
-            "predicted only": predicted,
-            "timed": await aio.plan(all, order_checks, samples, clients=clients),
+            "predicted_only": predicted,
+            "tried": await aio.plan(all, order_checks, samples, clients=clients),
         }
-        print(f"{clients} clients", plans["timed"], sep="\n", file=sys.stderr)
+        print(f"{clients} clients", plans["tried"], sep="\n", end="\n\n")
+        measured = {}
         for name, made in plans.items():
             timed = await aio.compare(
-                all, order_checks, made.best, orders(rng, 4000), clients=clients
+                all, order_checks, made.best, orders(rng, TIMED), clients=clients
             )
-            measured.append(
-                {
-                    "clients": clients,
-                    "plan": name,
-                    "checks": repr(made.best),
-                    "written_ms": round(timed.before * 1000, 3),
-                    "plan_ms": round(timed.after * 1000, 3),
-                    "saving": round(timed.saving, 3),
-                }
-            )
-    print(json.dumps(measured, indent=1))
+            print(name, timed, sep="\n", end="\n\n")
+            measured[name] = {
+                "checks": repr(made.best),
+                "written_ms": timed.before * 1000,
+                "plan_ms": timed.after * 1000,
+            }
+        save(
+            "postgres",
+            f"{DELAY * 1000:g} ms away, {clients} at a time",
+            planned=len(samples),
+            timed=TIMED // 2,
+            **measured,
+        )
     await POOL.close()
 
 

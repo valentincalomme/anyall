@@ -12,6 +12,8 @@ import random
 from concurrent.futures import ProcessPoolExecutor
 from time import perf_counter, sleep
 
+from results import save
+
 from anyall import checks, plan
 
 SAMPLES, FRESH = 1000, 2000
@@ -78,6 +80,7 @@ def main():
         for name, splits, order, tree in pool.map(measure, CASES):
             saving = 1 - tree / order
             print(f"{name:46} splits: {splits!s:5}  {order:.2f} to {tree:.2f} ms  {saving:.0%}")
+            save("when_to_split", name, splits=splits, best_order_ms=order, plan_ms=tree)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,8 @@ uv run benchmarks/overhead.py
 
 from timeit import repeat
 
+from results import save
+
 from anyall import checks
 
 
@@ -26,5 +28,8 @@ VERSIONS = {
     "all(check(x) for check in ...)": lambda: all(check(7) for check in (one, two, three)),
     "all(small_checks(x))": lambda: all(small_checks(7)),
 }
-for name, version in VERSIONS.items():
-    print(f"{name:32} {min(repeat(version, number=100_000, repeat=5)) * 10:.2f} µs")
+spent = {name: min(repeat(v, number=100_000, repeat=5)) * 10 for name, v in VERSIONS.items()}
+for name, microseconds in spent.items():
+    print(f"{name:32} {microseconds:.2f} µs")
+plain, _, iterable = spent.values()
+save("overhead", "three checks", plain_us=plain, checks_us=iterable)

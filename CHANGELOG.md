@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md). The changes for the next release are in [changes](https://github.com/valentincalomme/anyall/tree/main/changes).
+What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://valentincalomme.github.io/anyall/stability/). The changes for the next release are in [changes](https://github.com/valentincalomme/anyall/tree/main/changes).
 
 <!-- towncrier release notes start -->
 

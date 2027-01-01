@@ -128,6 +128,7 @@ def test_every_page_is_in_the_navigation() -> None:
 
 
 def test_every_command_is_documented() -> None:
+    """The options come from the code, and the page still has to ask for them."""
     page = PAGES[DOCS / "reference" / "commands.md"]
     (commands,) = (a.choices for a in make_parser()._actions if isinstance(a.choices, dict))
     for name, command in commands.items():
@@ -158,6 +159,7 @@ def error_messages() -> list[str]:
 
 
 def test_every_error_is_explained() -> None:
+    """People search the page for the message they got."""
     page = PAGES[DOCS / "guides" / "problems.md"]
     messages = error_messages()
     assert messages
@@ -165,6 +167,7 @@ def test_every_error_is_explained() -> None:
 
 
 def test_links_in_the_readme_lead_to_pages() -> None:
+    """PyPI keeps showing the README after a page has moved."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     links = re.findall(r"https://valentincalomme\.github\.io/anyall/([\w/-]*)[)#]", text)
     assert links

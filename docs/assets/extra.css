@@ -1,15 +1,58 @@
-/* The blue of the logo, darker so that text stays readable, for buttons, links and the active page */
+/*
+  The colors come from the logo: navy #011b36, blue #1ea1ff, light blue #b0dbfe and cream #fdf3e7.
+  Where text needs more contrast than these give, a darker or lighter shade is used.
+*/
 :root > * {
   --md-primary-fg-color: #0b5cad;
   --md-primary-fg-color--light: #1ea1ff;
   --md-primary-fg-color--dark: #083f78;
   --md-accent-fg-color: #0b5cad;
+  --md-accent-fg-color--transparent: #1ea1ff26;
   --md-typeset-a-color: #0b5cad;
 }
 
+[data-md-color-scheme="default"] {
+  --md-default-fg-color: #011b36;
+  --md-default-fg-color--light: #011b36b3;
+  --md-default-fg-color--lighter: #011b3652;
+  --md-default-fg-color--lightest: #011b360f;
+  --md-code-fg-color: #1c3a5a;
+  --md-code-bg-color: #eef6fe;
+  --md-code-bg-color--light: #eef6feb3;
+  --md-code-bg-color--lighter: #eef6fe4d;
+  --md-typeset-table-color: #011b3626;
+  --color-foreground: 1 27 54;
+  --color-background-subtle: 238 246 254;
+}
+
 [data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #1ea1ff;
+  --md-primary-bg-color: #011b36; /* The text on a button, because white is hard to read on blue */
   --md-accent-fg-color: #6cc0ff;
+  --md-accent-bg-color: #011b36;
   --md-typeset-a-color: #6cc0ff;
+  --md-default-fg-color: #fdf3e7e0;
+  --md-default-fg-color--light: #fdf3e7a6;
+  --md-default-fg-color--lighter: #fdf3e752;
+  --md-default-fg-color--lightest: #fdf3e71f;
+  --md-default-bg-color: #04101f;
+  --md-default-bg-color--light: #04101f8a;
+  --md-default-bg-color--lighter: #04101f42;
+  --md-default-bg-color--lightest: #04101f12;
+  --md-code-fg-color: #cfe3f7;
+  --md-code-bg-color: #0a2340;
+  --md-code-bg-color--light: #0a2340e6;
+  --md-code-bg-color--lighter: #0a23408a;
+  --md-typeset-table-color: #b0dbfe33;
+  --color-foreground: 253 243 231;
+  --color-background: 7 27 49;
+  --color-background-subtle: 14 42 73;
+  --color-backdrop: 4 16 31;
+}
+
+/* The theme makes these pure white */
+[data-md-color-scheme="slate"] :is(.md-header__title, h1, h2, h3, h4, h5, h6) {
+  color: #fdf3e7;
 }
 
 /* The top of the home page */

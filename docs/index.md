@@ -8,7 +8,7 @@ hide:
 
 <div class="hero" markdown>
 
-![Logo of anyall: a clipboard with a list of checks, where one moved to the front](assets/logo.png)
+![Logo of anyall: a clipboard with a list of checks, where arrows move one to the top](assets/logo.png)
 
 # anyall
 

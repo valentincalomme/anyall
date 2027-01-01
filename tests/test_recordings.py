@@ -47,7 +47,7 @@ def test_every_recording_is_shown() -> None:
     shown = {
         name
         for page in (ROOT / "docs").rglob("*.md")
-        for name in re.findall(r'src="\.\./\.\./assets/(recordings/.+?)"', page.read_text("utf-8"))
+        for name in re.findall(r'src="\.\./assets/(recordings/.+?)"', page.read_text("utf-8"))
     }
     assert made == {f"recordings/{script.stem}.gif" for script in SCRIPTS}
     assert shown == made

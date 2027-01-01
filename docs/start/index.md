@@ -73,11 +73,12 @@ current order  0.33 µs
 best order     0.30 µs  (12% less time)
 
 suggested: checks(has_email, has_name, is_new)
+note: this saves less than the few microseconds that checks() itself adds; for checks this quick, plain `and` or `or` is faster
 ```
 
 It suggests to run `has_email` first, because that is the only check that fails in this sample. To use the suggestion, copy it into your code. The package does not change the order by itself.
 
-This example also shows when not to bother. The difference is 0.03 µs, and using `checks` costs about 4 µs per input. An order only matters when at least one check is slow or paid.
+The note says that it is not worth it here. The difference is 0.03 µs, and using `checks` costs about 4 µs per input. An order only matters when at least one check is slow or paid.
 
 ## Next
 

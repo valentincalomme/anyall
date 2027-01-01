@@ -2,7 +2,7 @@
 
 In this tutorial you decide which orders a web shop accepts. You start with plain checks, and then explain, measure, reorder and plan them. At the end you let them tune themselves. It takes about half an hour.
 
-The code on this page forms one script. You can paste it into a file piece by piece and run it. The slow services are imitated with `sleep`, so you need nothing else. If you have not installed the package yet, see [Getting started](start.md#install).
+The code on this page forms one script. You can paste it into a file piece by piece and run it. The slow services are imitated with `sleep`, so you need nothing else. If you have not installed the package yet, see [Get started](index.md#install).
 
 ## 1. Make some orders
 
@@ -118,7 +118,7 @@ Some checks cost more than time. Say what one call costs with `cost`, in any uni
 
 `some` combines two checks into one that passes if at least one of them does. There is also `every`.
 
-A [plan](plans.md), which is still [experimental](stability.md), can use what it already knows to decide what to run next. Ask for the lowest cost:
+A [plan](../guides/plans.md), which is still [experimental](../stability.md), can use what it already knows to decide what to run next. Ask for the lowest cost:
 
 ```python
 --8<-- "tests/usage/test_tutorial.py:plan"
@@ -154,7 +154,7 @@ The plan first finds out if the order can be paid. The expensive screening then 
 
 ## 8. Let the order follow changes
 
-The best order today may not be the best one next year, when the tables are larger or the prices are different. [Self-tuning](self-tuning.md), also experimental, keeps measuring while your code runs:
+The best order today may not be the best one next year, when the tables are larger or the prices are different. [Self-tuning](../guides/self-tuning.md), also experimental, keeps measuring while your code runs:
 
 ```python
 --8<-- "tests/usage/test_tutorial.py:tune"
@@ -168,7 +168,7 @@ order in use   cost 0.00879  (1 changes, 200 explored inputs kept)
 in use: checks(some(paid_by_card, on_account), passes_screening)
 ```
 
-It started with the written order and changed it once. To learn, it ran every check on 265 of the 5,000 orders. That is called exploring, and it added about 2% to the cost. Whether that is worth it depends on your checks, so read [what it costs](self-tuning.md#what-it-costs) first.
+It started with the written order and changed it once. To learn, it ran every check on 265 of the 5,000 orders. That is called exploring, and it added about 2% to the cost. Whether that is worth it depends on your checks, so read [what it costs](../guides/self-tuning.md#what-it-costs) first.
 
 ## 9. Checks that wait
 
@@ -190,11 +190,11 @@ mean per input                   measured  predicted  calls
 suggested: aio.checks(aio.together(address_exists, in_stock))
 ```
 
-Running both together is fastest. Running `in_stock` first makes fewer calls. If calls are what you want to save, set a limit, such as `calls=1.8`. See [Fan out or wait](async.md).
+Running both together is fastest. Running `in_stock` first makes fewer calls. If calls are what you want to save, set a limit, such as `calls=1.8`. See [Fan out or wait](../guides/async.md).
 
 ## 10. Keep the numbers
 
-Everything you printed is also available [as data](data.md). Save the profile to compare it with a later one:
+Everything you printed is also available [as data](../guides/data.md). Save the profile to compare it with a later one:
 
 ```python
 --8<-- "tests/usage/test_tutorial.py:json"
@@ -211,4 +211,4 @@ Everything you printed is also available [as data](data.md). Save the profile to
 | `aio` | checks wait for something else |
 | `tune` | speed or results change over time |
 
-Most code needs only the first two, or none of this. [Common patterns](patterns.md) shows short solutions for daily use.
+Most code needs only the first two, or none of this. [Common patterns](../guides/patterns.md) shows short solutions for daily use.

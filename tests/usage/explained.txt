@@ -1,0 +1,3 @@
+failed   has_name
+passed   has_email
+failed   is_new

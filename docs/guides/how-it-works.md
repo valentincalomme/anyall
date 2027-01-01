@@ -47,10 +47,10 @@ A check that raises an error stops `all` or `any`, as it does in production. The
 
 Databases have used these ideas for a long time:
 
-- [Adaptive ordering of pipelined stream filters](https://cs.emory.edu/~cheung/Courses/584/Syllabus/papers/2004-Babu-Ordering-Stream-filters.pdf) (2004) introduced A-Greedy, which the search for more than 14 checks resembles.
+- [Adaptive ordering of pipelined stream filters](https://crypto.stanford.edu/portia/pubs/articles/BMMNW127078708.html) (2004) introduced A-Greedy, which the search for more than 14 checks resembles.
 - [ClickHouse](https://github.com/ClickHouse/ClickHouse/pull/122508) has a pull request that reorders the arguments of `and` and `or`.
 - [Adaptive filter ordering in Spark](https://arxiv.org/pdf/1905.01349) does this while a query runs.
-- [Exploiting Correlated Attributes in Acquisitional Query Processing](https://sites.umiacs.umd.edu/node/13367) (2005) uses cheap attributes to decide how to run expensive predicates.
+- [Exploiting Correlated Attributes in Acquisitional Query Processing](https://ai.stanford.edu/~guestrin/Publications/IntelTechRept/irb-tr-04-008.pdf) (2004) uses cheap attributes to decide how to run expensive predicates.
 - [Sequential testing](https://arxiv.org/html/2511.15742v1) is the research name for finding the cheapest way to evaluate such a function.
 
 ## Related packages

@@ -16,7 +16,7 @@ pytest := "pytest -c .config/pytest.toml --rootdir . --cov-config .config/covera
 # Without --dir, towncrier looks for the changes in .config
 
 towncrier := "--config .config/towncrier.toml --dir ."
-code := "src tests benchmarks"
+code := "src tests benchmarks docs/commands.py"
 
 # List the commands
 default:
@@ -133,12 +133,20 @@ test-all: (test-on "3.11") (test-on "3.12") (test-on "3.13") (test-on "3.14") (t
 # Build the documentation in site/, failing on any warning
 [group("docs")]
 docs:
-    uv run zensical build --clean --strict
+    uv run python -m zensical build --clean --strict
+    @# The badge of slimify in the README reads site/badge.json, which is published with the site
+    uv build --wheel --clear --out-dir built
+    uv run --group release slimify badge --config .config/slimify.toml built/*.whl --format json -o site/badge.json
 
 # Show the documentation while you work on it
 [group("docs")]
 serve-docs:
-    uv run zensical serve
+    uv run python -m zensical serve
+
+# Find dead links in the documentation and the README, on the internet too
+[group("docs")]
+links: docs
+    uv run lychee --config .config/lychee.toml --remap "^https://valentincalomme.github.io/anyall file://{{ justfile_directory() }}/site" site README.md CONTRIBUTING.md .github/SECURITY.md
 
 # Build the package, slim the wheel, try it on its own, and check how PyPI will show it
 [group("release")]

@@ -145,11 +145,16 @@ def test_show_everything_in_a_test() -> None:
     # --8<-- [start:assert]
     from anyall import checks
 
-    page_checks = checks(
-        lambda page: page["status"] == 200,
-        lambda page: page["title"] != "",
-        lambda page: page["links"] > 0,
-    )
+    def was_found(page: dict[str, Any]) -> bool:
+        return page["status"] == 200
+
+    def has_title(page: dict[str, Any]) -> bool:
+        return page["title"] != ""
+
+    def has_links(page: dict[str, Any]) -> bool:
+        return page["links"] > 0
+
+    page_checks = checks(was_found, has_title, has_links)
 
     results = page_checks(page)
     assert all(results), results.explain()

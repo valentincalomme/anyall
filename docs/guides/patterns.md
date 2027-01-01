@@ -1,6 +1,6 @@
 # Common patterns
 
-Short solutions that you can copy. Every example on this page is run by the tests of the package. Where an example uses `valid` without defining it, that stands for your own checks, as in [Getting started](start.md#define-your-checks).
+Short solutions that you can copy. Every example on this page is run by the tests of the package. Where an example uses `valid` without defining it, that stands for your own checks, as in [Get started](../start/index.md#define-your-checks).
 
 ## Show a message for each problem
 
@@ -82,7 +82,7 @@ With several asserts in a row, a test stops at the first one. Use an explanation
 --8<-- "tests/usage/test_patterns.py:assert"
 ```
 
-Named functions give a better message than `lambda`. Keep plain asserts for comparisons such as `assert total == 3`: pytest shows both values, and an explanation only shows that the check failed.
+This suits questions with a yes or no, where the name says enough. For comparisons such as `assert total == 3`, the [`subtests`](https://docs.pytest.org/en/stable/how-to/subtests.html) of pytest 9 are a better choice. They also go on after a failure, and show both values. An explanation only shows that the check failed.
 
 ## Count an error as a failure
 
@@ -96,7 +96,7 @@ The error counts as an ordinary failure from then on, so the explanation no long
 
 ## Keep checks free of side effects
 
-A check should only look. If it saves something, sends something or edits its input, another order or an explanation can change what your code does. Do such steps after `all` has given its answer. See [Checks that change their input](guide.md#checks-that-change-their-input) for a real example.
+A check should only look. If it saves something, sends something or edits its input, another order or an explanation can change what your code does. Do such steps after `all` has given its answer. See [Checks that change their input](profile.md#checks-that-change-their-input) for a real example.
 
 ## Share work between checks
 
@@ -106,4 +106,4 @@ Several checks may need the same value, such as a parsed text. Put it on the inp
 --8<-- "tests/usage/test_patterns.py:shared"
 ```
 
-The first check now takes longer than the others, whichever it is. A profile cannot predict that well, so [compare](guide.md#confirm-the-saving) before you change the order.
+The first check now takes longer than the others, whichever it is. A profile cannot predict that well, so [compare](profile.md#confirm-the-saving) before you change the order.

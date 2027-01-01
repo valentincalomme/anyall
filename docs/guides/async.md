@@ -21,7 +21,7 @@ Explaining works as before, and only runs what has no result yet:
 ## Let a plan choose
 
 !!! warning "Experimental"
-    `aio.plan` can change in any release. So can `aio.tune`, below. The rest of this page is stable. See [Stable and experimental](stability.md).
+    `aio.plan` can change in any release. So can `aio.tune`, below. The rest of this page is stable. See [Stable and experimental](../stability.md).
 
 ```python
 --8<-- "tests/usage/test_waiting.py:plan"

@@ -28,11 +28,11 @@ install:
     uv sync
     uv run prek install --prepare-hooks
 
-# Upgrade uv, just and all dependencies. Needs mise.
+# Upgrade uv, just, VHS and all dependencies. Needs mise.
 [group("setup")]
 upgrade:
-    mise upgrade --bump
-    mise lock
+    mise --env record upgrade --bump
+    mise --env record lock
     uv lock --upgrade
     uv sync
 
@@ -142,6 +142,13 @@ docs:
 [group("docs")]
 serve-docs:
     uv run python -m zensical serve
+
+# Record the terminal, to look at in site/assets/recordings. Needs mise, which gets the rest.
+[group("docs")]
+record:
+    @# All at the same time, because most of a recording is waiting
+    mise --env record install
+    find docs/recordings -name "*.tape" ! -name settings.tape | xargs -n 1 -P 4 mise --env record exec -- uv run vhs
 
 # Find dead links in the documentation and the README, on the internet too
 [group("docs")]

@@ -49,6 +49,8 @@
 !/docs/commands.py
 !/docs/assets/extra.css
 !/docs/assets/logo.png
+!/docs/recordings/*.tape
+!/docs/recordings/shop.py
 
 # Scripts that measure anyall, to run by hand
 !/benchmarks/

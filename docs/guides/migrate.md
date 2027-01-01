@@ -39,7 +39,9 @@ This command reads your code and lists places with several checks. A place in th
 python -m anyall find src
 ```
 
-Take this file as an example:
+<img class="recording" src="../../assets/recordings/find.gif" alt="A terminal that shows a file with two conditions, and then runs the command. It lists can_ship as worth a look, because a request over the network runs before a cheap check">
+
+Take this longer file as an example:
 
 ```python
 --8<-- "tests/usage/shop_before.py"
@@ -69,6 +71,8 @@ Speeds are guesses, based on names such as `httpx.get` or `db.execute`. If you k
 ```bash
 python -m anyall find src --slow in_stock --slow has_permission
 ```
+
+<img class="recording" src="../../assets/recordings/slow.gif" alt="A terminal where the command can't see how slow in_stock is, and lists can_pack as unclear. With the option --slow in_stock, can_pack is worth a look">
 
 Use `--json` to pass the findings to another tool. It prints one object with the counts and every finding, also the groups that the report only counts. File paths and pieces of your source code are part of it. The format follows the same rules as [the other results](data.md).
 

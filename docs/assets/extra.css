@@ -78,3 +78,8 @@
 .hero .md-button {
   margin: 0.25rem;
 }
+
+/* Recordings of the terminal */
+.recording {
+  border-radius: 0.5rem;
+}

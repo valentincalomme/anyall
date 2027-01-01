@@ -39,6 +39,7 @@ def words(text: str) -> list[str]:
 
 
 def test_get_started(capsys: pytest.CaptureFixture[str]) -> None:
+    """The first output people compare with their own has to be right."""
     example("test_start.py", "test_getting_started")()
     printed = capsys.readouterr().out
     explained, profiled = blocks("start/index.md", "text")
@@ -51,6 +52,7 @@ def test_get_started(capsys: pytest.CaptureFixture[str]) -> None:
 def test_the_tutorial(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Readers follow it step by step, so each report looks like the real one."""
     example("test_tutorial.py", "test_tutorial")(tmp_path, monkeypatch)
     example("test_tutorial.py", "test_tutorial_async")()
     printed = capsys.readouterr().out.removeprefix("rejected\n")  # shown in the text itself
@@ -58,6 +60,7 @@ def test_the_tutorial(
 
 
 def test_an_explanation_as_json() -> None:
+    """Programs are written after this example, so its keys have to exist."""
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0
 

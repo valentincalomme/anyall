@@ -1,0 +1,14 @@
+# Added to the settings in tests/.ruff.toml
+extend = "../.ruff.toml"
+
+[lint]
+extend-ignore = [
+    # The documentation shows these examples, each with its own imports and output
+    "import-outside-top-level",
+    "print",
+    "root-logger-call",
+
+    # A tutorial is one long story
+    "complex-structure",
+    "too-many-statements",
+]

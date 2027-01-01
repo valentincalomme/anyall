@@ -5,9 +5,10 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import asdict, dataclass
 from time import perf_counter
-from typing import Any
+from typing import Any, ClassVar
 
 from anyall._checks import Group, dependencies_of, name_of, passes
 from anyall._data import Data, Status
@@ -95,7 +96,7 @@ class Recording:
     to replay any order exactly.
     """
 
-    def __init__(self, group: Group):
+    def __init__(self, group: Group) -> None:
         self.group = group
         self.samples = 0
         self.patterns: dict[tuple[int, ...], list[float]] = defaultdict(
@@ -242,7 +243,7 @@ class Recording:
         written = tuple(range(size))
         raises_today = {results for results in self.patterns if self._raises(results, written)}
 
-        def step(done: frozenset[int], i: int) -> tuple[float, int] | None:
+        def step(done: AbstractSet[int], i: int) -> tuple[float, int] | None:
             """Time spent and inputs settled by running check i once `done` have run."""
             if not self.needs[i] <= done:
                 return None
@@ -313,7 +314,7 @@ def _greedy(size: int, step: Step) -> tuple[int, ...] | None:
 class Profile(Data):
     """A suggested order for checks, with the numbers behind it."""
 
-    kind = "profile"
+    kind: ClassVar[str] = "profile"
 
     recording: Recording
     order: tuple[int, ...]
@@ -402,12 +403,12 @@ def record(group: Group, samples: Iterable[Any]) -> Recording:
     return recording
 
 
-def shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
+def shuffled(needs: Sequence[AbstractSet[int]], rng: random.Random) -> list[int]:
     """A random order in which every check comes after the ones it needs."""
     order: list[int] = []
     waiting = list(range(len(needs)))
     while waiting:
-        i = rng.choice([i for i in waiting if needs[i].issubset(order)])
+        i = rng.choice([i for i in waiting if needs[i] <= set(order)])
         waiting.remove(i)
         order.append(i)
     return order
@@ -417,7 +418,7 @@ def shuffled(needs: Sequence[set[int]], rng: random.Random) -> list[int]:
 class Comparison(Data):
     """Measured mean seconds per input for two versions of the same checks."""
 
-    kind = "comparison"
+    kind: ClassVar[str] = "comparison"
 
     before: float
     after: float
@@ -456,7 +457,8 @@ def compare(
         seconds[turn] += perf_counter() - start
         runs[turn] += 1
     if 0 in runs:
-        raise ValueError("a comparison takes at least two inputs")
+        msg = "a comparison takes at least two inputs"
+        raise ValueError(msg)
     return Comparison(seconds[0] / runs[0], seconds[1] / runs[1])
 
 
@@ -482,8 +484,10 @@ def _report(result: Profile) -> str:
         rank = duration(s.rank) if s.decided else "never"
         rows.append((s.name, duration(s.mean), f"{s.rate:.1%}", rank))
     lines = [
-        f"{group.__name__}: {len(stats)} checks for {'any' if group.decisive else 'all'}, "
-        f"{recording.samples:,} samples",
+        (
+            f"{group.__name__}: {len(stats)} checks for {'any' if group.decisive else 'all'}, "
+            f"{recording.samples:,} samples"
+        ),
         "",
         *table(rows),
         "",

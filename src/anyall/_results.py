@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any, NoReturn
+from typing import Any, ClassVar, NoReturn
 
 from anyall._checks import Group, Predicate, name_of, passes
 from anyall._data import Data, Plain, Status, as_json
@@ -22,14 +22,15 @@ def decisive_result(decide: Decide) -> bool:
         return False
     if decide is any:
         return True
-    raise TypeError("the first argument must be the builtin all or any")
+    msg = "the first argument must be the builtin all or any"
+    raise TypeError(msg)
 
 
 @dataclass(frozen=True, repr=False)
 class Explanation(Data):
     """What each check returned for one input. Print it to see them all."""
 
-    kind = "explanation"
+    kind: ClassVar[str] = "explanation"
 
     name: str
     passed: bool | None
@@ -82,7 +83,8 @@ class Explanation(Data):
         return content
 
     def __bool__(self) -> NoReturn:
-        raise TypeError("an explanation is not true or false; use all() or any() on the results")
+        msg = "an explanation is not true or false; use all() or any() on the results"
+        raise TypeError(msg)
 
     def _lines(self, depth: int) -> Iterator[str]:
         status = self.status.replace("_", " ")
@@ -104,7 +106,7 @@ class Results:
     already found out is reused when you iterate again or ask for an explanation.
     """
 
-    def __init__(self, name: str, formula: Formula, tree: Tree | None, item: Any):
+    def __init__(self, name: str, formula: Formula, tree: Tree | None, item: Any) -> None:
         self._name = name
         self._formula = formula
         self._parts = formula.root.parts
@@ -126,7 +128,8 @@ class Results:
             position += 1
 
     def __bool__(self) -> NoReturn:
-        raise TypeError("pass the results to all() or any() to get one answer")
+        msg = "pass the results to all() or any() to get one answer"
+        raise TypeError(msg)
 
     def explain(self) -> Explanation:
         """Run the checks that have not run yet, and show what each one returned.
@@ -214,7 +217,7 @@ class Results:
 class Checks:
     """Several checks. Call it with an input to get their results, for `all` or `any`."""
 
-    def __init__(self, parts: Sequence[Predicate], name: str | None = None):
+    def __init__(self, parts: Sequence[Predicate], name: str | None = None) -> None:
         self.parts = tuple(parts)
         self.__name__ = name or "checks"
         self.formula = Formula(self.grouped(all))

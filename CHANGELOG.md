@@ -1,10 +1,12 @@
 # Changelog
 
-What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md).
+What changed in each release, for people who use the package. What you can rely on between releases, and what "experimental" means, is in [Stable and experimental](https://github.com/valentincalomme/anyall/blob/main/docs/stability.md). The changes for the next release are in [changes](https://github.com/valentincalomme/anyall/tree/main/changes).
 
-## Unreleased
+<!-- towncrier release notes start -->
 
-The first release.
+## 0.1.0rc0 (2026-12-28)
+
+The first release, to try out.
 
 ### Added
 
@@ -13,17 +15,6 @@ The first release.
 - `profile` measures how long each check takes, how often it fails and how the checks relate, and suggests an order. `compare` measures two orders against each other.
 - `aio.checks` does the same for async checks, and `aio.together` runs some of them at the same time. `aio.all` and `aio.any` give the answer, and `aio.compare` measures two orders.
 - Every result can be printed, or exported with `.dict()` and `.json()`.
-
-### Fixed
-
-These are changes since the trial version 0.1.0rc0.
-
-- `explain()` no longer changes what `all` or `any` gives afterwards. If a check raises an error before the answer is known, that error is raised, also when a later check would have settled it.
-- A check that raised an error does not run again on the same results. Its error is raised again.
-- An async check that `checks` could not recognise, such as a `lambda` that returns a coroutine, raises a `TypeError`. It used to count as a pass.
-- In a failed test, pytest shows an explanation once instead of twice, because results have a short `repr`.
-- A `lambda` is shown with its file and line, so that several of them can be told apart.
-- `profile` warns when another order saves less than `checks` itself adds.
 
 ### Experimental
 

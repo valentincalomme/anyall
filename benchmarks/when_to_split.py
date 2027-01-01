@@ -7,6 +7,7 @@ that may ask for the kind saves on fresh inputs, on top of the best single order
     uv run benchmarks/when_to_split.py
 """
 
+import operator
 import random
 from concurrent.futures import ProcessPoolExecutor
 from time import perf_counter, sleep
@@ -62,7 +63,7 @@ def measure(name):
     samples = [make(CASES[name], rng) for _ in range(SAMPLES)]
     fresh = [make(CASES[name], rng) for _ in range(FRESH)]
     order = plan(all, parts, samples, gain=0)
-    tree = plan(all, parts, samples, split={"kind": lambda item: item["kind"]})
+    tree = plan(all, parts, samples, split={"kind": operator.itemgetter("kind")})
     spent = []
     for version in (order, tree):
         start = perf_counter()

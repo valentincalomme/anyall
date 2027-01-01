@@ -9,7 +9,7 @@ import asyncio
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
-from itertools import product
+from itertools import product, starmap
 from typing import Any
 
 import pytest
@@ -230,7 +230,7 @@ def async_cases(draw: st.DrawFn) -> tuple[Case, aio.Checks]:
     ]
     samples = draw(st.lists(st.sampled_from(items), min_size=2, max_size=10))
     case = Case(decide, tuple(earlier), items, samples, log)
-    return case, aio.checks(*(aio.together(*stage) for stage in stages))
+    return case, aio.checks(*starmap(aio.together, stages))
 
 
 def make_async_check(
@@ -275,7 +275,7 @@ def test_async_checks_together_and_planned(made: tuple[Case, aio.Checks]) -> Non
                 if all(len(stage) == 1 for stage in way.stages):
                     assert after == before, item
                 # If checks run together, whichever finishes first decides: an error or an answer.
-                assert before in ("error", after), item
+                assert before in {"error", after}, item
 
     asyncio.run(main())
     assert case.too_early == []
@@ -321,7 +321,7 @@ def test_async_self_tuning_in_any_way(
             if all(len(stage) == 1 for stage in way):
                 assert after == before, item
             # If checks run together, whichever finishes first decides: an error or an answer.
-            assert before in ("error", after), item
+            assert before in {"error", after}, item
 
     asyncio.run(main())
     assert case.too_early == []

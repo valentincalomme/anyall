@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from numbers import Integral, Real
 from typing import Any, ClassVar, Literal
 
@@ -37,14 +38,14 @@ class Data(ABC):
         return as_json(self.dict(), indent=indent)
 
 
-def as_json(content: dict[str, Any], *, indent: int | None) -> str:
+def as_json(content: Mapping[str, Any], *, indent: int | None) -> str:
     # NaN and infinity are not JSON, and many other systems refuse them.
     return json.dumps(content, indent=indent, ensure_ascii=False, allow_nan=False)
 
 
 def plain(value: Any) -> Any:
     """A value of a property as JSON has it, or else as text."""
-    if value is None or type(value) in (bool, str):
+    if value is None or type(value) in {bool, str}:
         return value
     if isinstance(value, Integral):  # also the integers of NumPy
         return int(value)

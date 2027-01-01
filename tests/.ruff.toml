@@ -1,0 +1,47 @@
+# Added to the settings for all code
+extend = "../.config/ruff.toml"
+
+[lint]
+ignore = [
+    # Nothing here gets input from others, and pytest needs assert
+    "S",
+
+    # The name of a test says what it checks
+    "undocumented-public-class",
+    "undocumented-public-function",
+    "undocumented-public-init",
+    "undocumented-public-method",
+    "undocumented-public-module",
+    "undocumented-public-package",
+
+    # Classes group the tests about one subject, so most tests don't use `self`
+    "unused-self",
+
+    # Some private functions are tested directly
+    "import-private-name",
+    "private-member-access",
+
+    # In an assert, the expected value says more than a name for it, or than `not`
+    "compare-to-empty-string",
+    "magic-value-comparison",
+
+    # Every test needs the fake clock, also those that don't know it
+    "pytest-fixture-autouse",
+    "shared-clock-mock",
+
+    # Checks and stand-ins have parameters, or are async, because the real ones are
+    "async-function-with-timeout",
+    "unused-async",
+    "unused-function-parameter",
+    "unused-lambda-parameter",
+    "unused-method-parameter",
+
+    # A parameter that pytest fills in by name
+    "boolean-annotated-positional-parameter",
+
+    # `lambda item: item["size"]` is how people write a check or a property
+    "reimplemented-operator",
+
+    # The fake clock and the counted costs give exact numbers
+    "float-equality-comparison",
+]

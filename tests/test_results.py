@@ -87,7 +87,8 @@ def test_a_check_does_not_run_without_what_it_relies_on() -> None:
 
 def test_an_error_is_raised_and_never_counted_as_a_pass() -> None:
     def broken(x: object) -> bool:
-        raise RuntimeError("no connection")
+        msg = "no connection"
+        raise RuntimeError(msg)
 
     results = checks(is_number, broken)(1)
     with pytest.raises(RuntimeError):
@@ -119,7 +120,8 @@ async def is_reachable(_: object) -> bool:
 
 
 def broken(_: object) -> bool:
-    raise ValueError("no connection")
+    msg = "no connection"
+    raise ValueError(msg)
 
 
 @pytest.mark.parametrize("decide", [all, any])
@@ -141,7 +143,8 @@ def test_a_check_that_raised_an_error_does_not_run_again() -> None:
 
     def paid(_: object) -> bool:
         ran.append("paid")
-        raise ValueError("no connection")
+        msg = "no connection"
+        raise ValueError(msg)
 
     results = checks(paid)(1)
     for _ in range(2):
@@ -154,6 +157,8 @@ def test_a_check_that_raised_an_error_does_not_run_again() -> None:
 @pytest.mark.parametrize("group", [checks, some, every])
 def test_an_async_check_in_disguise_never_counts_as_a_pass(group: Callable[..., Any]) -> None:
     """A coroutine is true in Python, so forgetting to wait for it looks like a pass."""
+    # Only the lambda hides that this check is async.
+    # ruff: ignore[unnecessary-lambda]
     hidden = group(lambda x: is_reachable(x))
     with pytest.raises(TypeError, match=r"async; use aio\.checks"):
         all(hidden(1)) if group is checks else hidden(1)

@@ -1,63 +1,176 @@
-# Every command for working on this package. You, the git hooks and CI run the same recipes.
+# The only place where commands are written. CI and the git hooks call these too.
 
-default: check
+set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
 
-# The fast checks.
+# The oldest and newest supported version, and the one without a final release
+
+oldest := "3.11"
+newest := "3.15"
+upcoming := "3.16"
+
+# Runs in an environment of its own, and leaves .venv and uv.lock as they are
+
+isolated := "uv run --isolated --no-default-groups --group test"
+pytest := "pytest -c .config/pytest.toml --rootdir . --cov-config .config/coverage.toml -n auto --dist worksteal"
+
+# Without --dir, towncrier looks for the changes in .config
+
+towncrier := "--config .config/towncrier.toml --dir ."
+code := "src tests benchmarks"
+
+# List the commands
+default:
+    @just --list
+
+# Set up .venv and the git hooks
+[group("setup")]
+install:
+    uv sync
+    uv run prek install --prepare-hooks
+
+# Upgrade uv, just and all dependencies. Needs mise.
+[group("setup")]
+upgrade:
+    mise upgrade --bump
+    mise lock
+    uv lock --upgrade
+    uv sync
+
+# Run the linters, type checker and tests
+[group("check")]
 check: lint typecheck test
 
-# Everything that CI runs.
-ci: lint typecheck coverage docs workflows package
+# Run what CI runs, except for the other systems and Python versions
+[group("check")]
+ci: check changes docs build
 
+# Run the linters, and all git hooks that check files
+[group("check")]
 lint:
-    uv run ruff check .
-    uv run ruff format --check .
+    uv run actionlint
+    uv run ast-grep scan --rule .config/ast-grep.yml {{ code }}
+    just --fmt --check
+    uv run deptry src
+    uv run ruff check --no-fix {{ code }}
+    uv run ruff format --check {{ code }}
+    uv run rumdl check .
+    uv run ryl check --config-file .config/ryl.toml .
+    uv run ryl format --config-file .config/ryl.toml --check .
+    uv run tombi lint --offline --error-on-warnings
+    uv run tombi format --offline --check
+    uv run zizmor --offline --no-progress .
+    uv run prek run --all-files --skip lint --skip typecheck
 
-# Let ruff fix what it can.
-fix:
-    uv run ruff check --fix .
-    uv run ruff format .
-
+# Run the type checker
+[group("check")]
 typecheck:
-    uv run ty check
+    uv run ty check --config-file .config/ty.toml
 
+# Fix what the linters can fix, and format the code
+[group("check")]
+fix:
+    just --fmt
+    uv run ruff check --fix {{ code }}
+    uv run ruff format {{ code }}
+    uv run rumdl fmt .
+    uv run ryl format --config-file .config/ryl.toml .
+    uv run tombi format --offline
+
+# Check the messages of the commits that are not on main yet
+[group("check")]
+check-commits base="origin/main":
+    uv run cz --config .config/commitizen.toml check --rev-range {{ quote(base + "..HEAD") }}
+
+# Check the title of a pull request, which has the same format as a commit
+[group("check")]
+check-title title:
+    uv run cz --config .config/commitizen.toml check --message={{ quote(title) }}
+
+# Check that a branch adds or changes an entry for the changelog, or is a release
+[group("check")]
+check-change base="origin/main":
+    uv run towncrier check {{ towncrier }} --compare-with {{ quote(base) }}
+
+# Check one commit message. The git hook calls this.
+[private]
+check-message file:
+    @uv run cz --config .config/commitizen.toml check --commit-msg-file {{ quote(file) }}
+
+# Run all tests and check that they cover every line, or run some, such as `just test -k plan`
+[group("test")]
 test *args:
-    uv run pytest {{ args }}
+    uv run {{ pytest }} {{ if args == "" { "--cov" } else { "" } }} {{ args }}
 
-# The tests again, but fail if they run too little of the code. pyproject.toml has the limit.
-coverage:
-    uv run pytest --cov
+# Run the property tests with thousands of new examples
+[group("test")]
+explore:
+    uv run {{ pytest }} --hypothesis-profile=explore tests/test_same_answer.py
 
-# Test against the oldest dependency versions that pyproject.toml allows.
-test-oldest:
-    uv run --isolated --no-project --with-editable . --with 'pytest>=8.3' --with 'hypothesis>=6.100' --resolution lowest-direct pytest
+# Run the tests on one Python version, such as 3.14
+[group("test")]
+test-on python *args:
+    {{ isolated }} --python {{ python }} {{ pytest }} {{ args }}
 
+# Run the tests with the lowest versions that pyproject.toml allows
+[group("test")]
+test-lowest *args:
+    {{ isolated }} --python {{ oldest }} --resolution lowest-direct {{ pytest }} {{ args }}
+
+# Run the tests with the newest versions that exist, instead of those in uv.lock
+[group("test")]
+test-highest *args:
+    {{ isolated }} --python {{ newest }} --upgrade {{ pytest }} {{ args }}
+
+# Run the tests on the upcoming Python, where using something deprecated is an error
+[group("test")]
+test-upcoming *args:
+    {{ isolated }} --python {{ upcoming }} --upgrade {{ pytest }} {{ args }}
+
+# Run the tests on every supported version, and with the lowest and highest dependencies
+[group("test")]
+test-all: (test-on "3.11") (test-on "3.12") (test-on "3.13") (test-on "3.14") (test-on "3.15") test-lowest test-highest
+
+# Build the documentation in site/, failing on any warning
+[group("docs")]
 docs:
     uv run zensical build --clean --strict
 
+# Show the documentation while you work on it
+[group("docs")]
 serve-docs:
     uv run zensical serve
 
-# Check the workflows for mistakes and security problems.
-workflows:
-    uvx --from actionlint-py@1.7.12.25 actionlint
-    uvx zizmor@1.33.1 --offline .github/workflows
+# Build the package, slim the wheel, try it on its own, and check how PyPI will show it
+[group("release")]
+build:
+    @# The wheel is made from the source distribution, so this fails if a file is missing there
+    uv build --clear --out-dir built
+    uv build --sdist --clear
+    uv run --group release slimify slim --config .config/slimify.toml built/*.whl -o dist
+    uv run --group release slimify verify built/*.whl dist/*.whl
+    @# This fails if the wheel in dist was not slimmed
+    uv run --group release slimify check dist/*.whl --forbid-comments all
+    uv run --isolated --no-project --with "{{ justfile_directory() }}/dist/anyall-$(uv version --short)-py3-none-any.whl" python -m anyall find src
+    uv run --group release twine check --strict dist/*
 
-# Build the package, check how PyPI will show it, then import it in an environment without the source.
-package:
-    rm -rf dist
-    uv build
-    uvx twine@7.0.0 check --strict dist/*
-    uv run --isolated --no-project --with dist/*.whl python -c "import anyall"
+# Describe a change for the changelog, such as `just change added 12` for pull request 12
+[group("release")]
+change type pull="+":
+    uv run towncrier create {{ towncrier }} {{ pull }}.{{ type }}.md
+
+# Show what the changelog will say about the next release
+[group("release")]
+changes:
+    uv run towncrier build {{ towncrier }} --draft --version next
 
 # Set the version and date the changelog, such as `just release 0.1.0`. Publishes nothing.
+[group("release")]
 release version:
-    uv run python scripts/release.py cut {{ version }}
-    uv version {{ version }}
+    uv run --group release bump-my-version bump --config-file .config/bumpversion.toml --current-version "$(uv version --short)" --new-version {{ version }}
+    uv lock
+    uv run towncrier build {{ towncrier }} --yes --version "$(uv version --short)"
 
-# Print what the changelog says about a version.
+# Print what the changelog says about a version. A final one includes its trial versions.
+[group("release")]
 notes version:
-    @uv run python scripts/release.py notes {{ version }}
-
-# Check that a tag is on main, and matches the version, the changelog and the repository.
-tagged tag:
-    uv run python scripts/release.py check {{ tag }}
+    @awk '/^## / { found = index($2 "rc", "{{ version }}rc") == 1; if (found && $2 != "{{ version }}") print; next } found { print; lines++ } END { exit !lines }' CHANGELOG.md

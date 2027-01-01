@@ -54,6 +54,9 @@ class _Loop(asyncio.SelectorEventLoop):
         self._clock = clock
         self._waiting = _Selector(clock)
         super().__init__(self._waiting)
+        # Timers this close together end at once. asyncio takes it from the real clock, and on
+        # Windows with Python 3.11 that is 16 ms, longer than most waits in the tests.
+        self._clock_resolution = 1e-9
 
     def time(self) -> float:
         return self._clock.now

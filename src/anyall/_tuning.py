@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from threading import Lock
 from time import monotonic, perf_counter
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from anyall._checks import cost_of, passes
 from anyall._data import Data
@@ -65,7 +65,7 @@ class TuningInfo(Data):
     Experimental: this can change in any release.
     """
 
-    kind = "tuning"
+    kind: ClassVar[str] = "tuning"
 
     inputs: int
     explored: int
@@ -114,11 +114,15 @@ class TuningInfo(Data):
 
         return "\n".join(
             [
-                f"{self.inputs:,} inputs, {self.explored:,} explored "
-                f"(now {self.rate:.1%}, adding {self.extra:.1%})",
+                (
+                    f"{self.inputs:,} inputs, {self.explored:,} explored "
+                    f"(now {self.rate:.1%}, adding {self.extra:.1%})"
+                ),
                 f"written order  {amount(written)}",
-                f"order in use   {amount(in_use)}  "
-                f"({self.changes} changes, {profile.recording.samples} explored inputs kept)",
+                (
+                    f"order in use   {amount(in_use)}  "
+                    f"({self.changes} changes, {profile.recording.samples} explored inputs kept)"
+                ),
                 "",
                 f"in use: {profile.best!r}",
             ]
@@ -128,7 +132,7 @@ class TuningInfo(Data):
 class TunedResults(Results):
     """Results in the order that is in use, with the same answer as the written order."""
 
-    def __init__(self, tuned: TunedChecks, item: Any, *, explore: bool):
+    def __init__(self, tuned: TunedChecks, item: Any, *, explore: bool) -> None:
         checks = tuned.checks
         super().__init__(checks.__name__, checks.formula, None, item)
         self._tuned = tuned
@@ -223,20 +227,24 @@ class TunedChecks:
         ttl: float | None,
         gain: float,
         minimise: Literal["time", "cost"],
-    ):
+    ) -> None:
         if not 0 <= explore <= 1:
-            raise ValueError("explore must be from 0 to 1")
+            msg = "explore must be from 0 to 1"
+            raise ValueError(msg)
         if window < MIN_SAMPLES:
-            raise ValueError(f"window must be at least {MIN_SAMPLES}")
-        if minimise not in ("time", "cost"):
-            raise ValueError('minimise must be "time" or "cost"')
+            msg = f"window must be at least {MIN_SAMPLES}"
+            raise ValueError(msg)
+        if minimise not in {"time", "cost"}:
+            msg = 'minimise must be "time" or "cost"'
+            raise ValueError(msg)
         self.checks = checks
         self.__name__ = checks.__name__
         self.minimise = minimise
         self.random = random.Random()
         self._group = checks.grouped(decide)
         if minimise == "cost" and not any(cost_of(c) for c in checks.formula.checks):
-            raise ValueError('no check has a cost; set one with @check(cost=...), or use "time"')
+            msg = 'no check has a cost; set one with @check(cost=...), or use "time"'
+            raise ValueError(msg)
         self.decisive = self._group.decisive
         self.needs = Recording(self._group).needs
         self._explore = explore

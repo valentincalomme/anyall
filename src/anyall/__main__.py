@@ -10,6 +10,7 @@ from anyall._find import HIDDEN, find, report
 
 
 def make_parser() -> argparse.ArgumentParser:
+    """The commands and their options, which the documentation is compared with."""
     parser = argparse.ArgumentParser(prog="python -m anyall")
     commands = parser.add_subparsers(dest="command", required=True)
     finding = commands.add_parser(
@@ -35,6 +36,7 @@ def make_parser() -> argparse.ArgumentParser:
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
+    """Run the command line."""
     parser = make_parser()
     options = parser.parse_args(arguments)
     if missing := [str(path) for path in options.paths if not path.exists()]:

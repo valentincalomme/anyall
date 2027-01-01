@@ -34,7 +34,11 @@ class Data(ABC):
         return {"kind": self.kind, **self._content()}
 
     def json(self, *, indent: int | None = None) -> str:
-        """All of it as JSON."""
+        """All of it as JSON.
+
+        Args:
+            indent: Spaces for each level. By default, everything is on one line.
+        """
         return as_json(self.dict(), indent=indent)
 
 

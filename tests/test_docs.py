@@ -3,6 +3,8 @@
 import ast
 import inspect
 import re
+from collections.abc import Callable
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -51,32 +53,39 @@ def test_pages_hold_no_python_of_their_own() -> None:
 
 
 REFERENCE = PAGES[DOCS / "reference" / "python.md"]
+# Each entry on the page, with the patterns of the names that it leaves out
 ENTRIES = {
-    name: text.split("\n## ")[0]
-    for name, text in re.findall(
-        r"^### `([\w.]+)`\n(.*?)(?=^### |\Z)", REFERENCE, re.MULTILINE | re.DOTALL
+    name: re.findall(r'^        - "!(.+)"$', options, re.MULTILINE)
+    for name, options in re.findall(
+        r"^::: anyall\.([\w.]+)\n((?:    .*\n)*)", REFERENCE, re.MULTILINE
     )
 }
-PUBLIC = {name: getattr(anyall, name) for name in anyall.__all__} | {
+PUBLIC = {name: getattr(anyall, name) for name in anyall.__all__ if name != "aio"} | {
     f"aio.{name}": getattr(anyall.aio, name) for name in anyall.aio.__all__
 }
-INTERNAL = {
-    "Checks": {"formula", "grouped"},
-    "Comparison": {"kind"},
-    "Explanation": {"kind"},
-    "Group": {"decisive"},
-    "Plan": {"formula", "group", "kind", "tree"},
-    "Profile": {"kind", "recording"},
-    "TunedChecks": {"checks", "decisive", "learn", "minimise", "needs", "order", "random"},
-    "TuningInfo": {"kind"},
-    "Usage": {"data"},
-    "aio.Checks": {"needs"},
-    "aio.Option": {"data"},
-    "aio.Plan": {"kind"},
-    "aio.Results": {"decide"},
-    "aio.TunedChecks": {"learn", "random", "running", "timed", "trial", "way", "ways"},
-    "aio.TuningInfo": {"kind"},
+CLASSES = [name for name, value in PUBLIC.items() if inspect.isclass(value)]
+EXPERIMENTAL = {"Plan", "TunedChecks", "TuningInfo", "Usage", "plan", "tune"} | {
+    name for name in PUBLIC if name.startswith("aio.")
 }
+
+
+def described(owner: type) -> set[str]:
+    """Attributes and methods with a docstring, which is where the reference gets its text."""
+    found = set()
+    [node] = ast.parse(inspect.getsource(owner)).body
+    assert isinstance(node, ast.ClassDef)
+    for body in (node.body, *(f.body for f in node.body if isinstance(f, ast.FunctionDef))):
+        for statement, following in pairwise(body):
+            if isinstance(following, ast.Expr) and isinstance(following.value, ast.Constant):
+                match statement:
+                    case ast.AnnAssign(target=ast.Name(id=name) | ast.Attribute(attr=name)):
+                        found.add(name)
+                    case ast.Assign(targets=[ast.Attribute(attr=name)]):
+                        found.add(name)
+                    case _:
+                        pass
+    explained = {a for a in dir(owner) if inspect.getdoc(inspect.getattr_static(owner, a))}
+    return found | explained
 
 
 def test_everything_public_is_documented() -> None:
@@ -84,44 +93,46 @@ def test_everything_public_is_documented() -> None:
     assert set(ENTRIES) == set(PUBLIC)
 
 
-@pytest.mark.parametrize("name", [n for n, v in PUBLIC.items() if inspect.isfunction(v)])
-def test_signatures_are_up_to_date(name: str) -> None:
-    """The reference shows each argument with its default."""
-    arguments = [
-        f"*{p.name}"
-        if p.kind is p.VAR_POSITIONAL
-        else p.name
-        if p.default is p.empty
-        else f"{p.name}={p.default!r}".replace("'", '"')
-        for p in inspect.signature(PUBLIC[name]).parameters.values()
-        if not (name == "check" and p.name == "func")
-    ]
-    assert f"{name}({', '.join(arguments)})`" in ENTRIES[name]
-
-
-@pytest.mark.parametrize("name", [n for n, v in PUBLIC.items() if inspect.isclass(v)])
+@pytest.mark.parametrize("name", CLASSES)
 def test_every_attribute_is_documented(name: str) -> None:
-    """What is not for users is listed here, so leaving something out is a choice."""
-    found = {a for a in dir(PUBLIC[name]) if not a.startswith("_")}
-    found |= set(getattr(PUBLIC[name], "__dataclass_fields__", {}))
-    source = inspect.getsource(PUBLIC[name])
+    """What is not for users is left out on the page, so leaving something out is a choice."""
+    owner = PUBLIC[name]
+    found = {a for a in dir(owner) if not a.startswith("_")}
+    found |= set(getattr(owner, "__dataclass_fields__", {}))
+    source = inspect.getsource(owner)
     found |= set(re.findall(r"^        self\.([a-z]\w*)(?:: [^=]+)? = ", source, re.MULTILINE))
-    rows = re.findall(r"^\| (`.+?) \|", ENTRIES[name], re.MULTILINE)
-    documented = {
-        entry.removeprefix("await ").split("(")[0]
-        for row in rows
-        for entry in re.findall(r"`([^`]+)`", row)
+    config = (ROOT / "zensical.toml").read_text(encoding="utf-8")
+    [usual] = re.findall(r"^filters = \[(.+?)\]", config, re.MULTILINE)
+    patterns = ENTRIES[name] or re.findall(r'"!([^"]+)"', usual)
+    shown = {a for a in found if not any(re.search(p, a) for p in patterns)}
+    assert shown - described(owner) == set()
+    own = [p for p in ENTRIES[name] if p not in {"^_", "^kind$"}]
+    assert [p for p in own if not any(re.search(p, a) for a in found)] == []
+
+
+def functions() -> dict[str, Callable[..., object]]:
+    """Every public function, and every method of a public class."""
+    return {n: v for n, v in PUBLIC.items() if inspect.isfunction(v)} | {
+        f"{name}.{method}": value
+        for name in CLASSES
+        for method, value in inspect.getmembers(PUBLIC[name], inspect.isfunction)
+        if not method.startswith("_") and not any(re.search(p, method) for p in ENTRIES[name])
     }
-    assert found - documented == INTERNAL.get(name, set())
-    assert documented <= found
 
 
-def test_experimental_names_are_marked_everywhere() -> None:
-    """The reference and the docstring both warn, because people read one of them."""
-    marked = {name for name, text in ENTRIES.items() if text.startswith("\n*[Experimental]")}
+@pytest.mark.parametrize("name", functions())
+def test_every_argument_is_documented(name: str) -> None:
+    """The reference has a table of them, and help() shows them too."""
+    function = functions()[name]
+    _, _, section = (inspect.getdoc(function) or "").partition("\nArgs:\n")
+    documented = re.findall(r"^    (\w+): ", section, re.MULTILINE)
+    assert documented == [p for p in inspect.signature(function).parameters if p != "self"]
+
+
+def test_experimental_names_are_marked() -> None:
+    """The reference shows the docstring, and so do editors."""
     warned = {n for n, v in PUBLIC.items() if "Experimental: " in (inspect.getdoc(v) or "")}
-    assert marked == warned
-    assert {"plan", "tune", "aio.plan"} <= marked
+    assert warned == EXPERIMENTAL
 
 
 def test_links_between_pages_work() -> None:

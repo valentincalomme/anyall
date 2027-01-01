@@ -6,7 +6,7 @@ import inspect
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import FunctionType
-from typing import Any, TypeVar, overload
+from typing import Any, Literal, TypeVar, overload
 
 Predicate = Callable[[Any], Any]
 F = TypeVar("F", bound=Predicate)
@@ -28,15 +28,17 @@ def check(
     after: Predicate | Iterable[Predicate] = (),
     cost: float = 0.0,
 ) -> F | Callable[[F], F]:
-    """Mark a function as a check, optionally one that relies on other checks.
+    """Add details to a check, as `@check` or `@check(after=..., cost=...)`.
 
-    The function is returned unchanged, so calling it costs nothing extra.
+    The function is returned unchanged, so calling it costs nothing extra. A check that
+    needs neither detail works without the decorator.
 
-    `after` names the checks that must have passed before this one may run.
-
-    `cost` is what one call costs, in any unit you like, such as the price of an
-    API call. Plans can minimise it instead of time. `cost` is experimental, and
-    can change in any release.
+    Args:
+        func: The check, filled in by Python when you write `@check`.
+        after: One check, or several, that must have passed before this one may run.
+        cost: What one call costs, in any unit you like, such as the price of an API call.
+            Plans can minimise it instead of time. `cost` is experimental, and can change
+            in any release.
     """
     dependencies = (after,) if callable(after) else tuple(after)
 
@@ -93,7 +95,10 @@ def dependencies_of(predicate: Predicate) -> set[Predicate]:
 
 
 class Group:
-    """Checks that count as one check, to nest inside others."""
+    """Checks that count as one check, to nest inside others.
+
+    Call it with an input to get `True` or `False`. It stops as soon as the answer is known.
+    """
 
     def __init__(self, checks: Sequence[Predicate], *, decisive: bool, name: str | None) -> None:
         if len(set(checks)) != len(checks):
@@ -114,10 +119,12 @@ class Group:
                 names = ", ".join(sorted(name_of(p) for p in never))
                 msg = f"{name_of(predicate)} would never run: any stops as soon as {names} passes"
                 raise ValueError(msg)
-        self.checks = tuple(checks)
+        self.checks: tuple[Predicate, ...] = tuple(checks)
+        """Its parts, in order."""
         self.decisive = decisive
         """The result that settles the outcome: False for every, True for some."""
-        self.kind = "some" if decisive else "every"
+        self.kind: Literal["some", "every"] = "some" if decisive else "every"
+        """`"some"` or `"every"`."""
         self.__name__ = name or self.kind
 
     def __call__(self, item: Any) -> bool:
@@ -133,10 +140,20 @@ class Group:
 
 
 def every(*checks: Predicate, name: str | None = None) -> Group:
-    """One check that passes if every part passes. Use it inside `checks` or `some`."""
+    """One check that passes if every part passes. Use it inside `checks` or `some`.
+
+    Args:
+        checks: The parts, in the order to run them. They can be groups too.
+        name: Shown in reports, `"every"` by default.
+    """
     return Group(checks, decisive=False, name=name)
 
 
 def some(*checks: Predicate, name: str | None = None) -> Group:
-    """One check that passes if any part passes. Use it inside `checks` or `every`."""
+    """One check that passes if any part passes. Use it inside `checks` or `every`.
+
+    Args:
+        checks: The parts, in the order to run them. They can be groups too.
+        name: Shown in reports, `"some"` by default.
+    """
     return Group(checks, decisive=True, name=name)

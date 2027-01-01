@@ -44,8 +44,11 @@ class Usage:
     """
 
     seconds: float
+    """Mean time."""
     cost: float
+    """Mean cost, in the unit you gave to `check`."""
     runs: tuple[float, ...]
+    """How often each check ran, in the written order."""
 
     def data(self) -> dict[str, Any]:
         return {"seconds": self.seconds, "cost": self.cost, "runs": list(self.runs)}
@@ -287,9 +290,11 @@ def _usage(formula: Formula, tree: Tree, rows: Sequence[Row]) -> Usage:
 
 @dataclass(frozen=True)
 class Plan(Data):
-    """Which check to run next, given the results so far. Use it like the checks.
+    """Which check to run next, given the results so far.
 
     Experimental: this can change in any release.
+
+    Call it with an input to get `Results`, like `Checks`. Print it for the report.
     """
 
     kind: ClassVar[str] = "plan"
@@ -298,11 +303,13 @@ class Plan(Data):
     formula: Formula
     tree: Tree
     minimise: Literal["time", "cost"]
+    """What the plan saves."""
     before: Usage
     """The written order, on sample inputs that were not used to make the plan."""
     after: Usage
     """The plan, on the same inputs."""
     samples: int
+    """Number of inputs that `before` and `after` are based on."""
 
     @property
     # A plan can be used where a function can, and those have a name.
@@ -449,14 +456,24 @@ def plan(
 
     Experimental: this can change in any release.
 
-    `decide` is `all` or `any`, whichever you pass the results to.
-
-    `split` names cheap properties of the input, such as `{"length": len}`. A
-    property is only measured where the plan expects that to pay for itself.
-
     The plan is made from half of the samples. It is compared with simpler ones
     on the other half, and only kept if it saves at least `gain` more.
     Every check runs on every sample, so checks must be read-only.
+
+    Raises `ValueError` with fewer than two samples, or if there are too many combinations
+    to search.
+
+    Args:
+        decide: The builtin `all` or `any`, whichever you pass the results to.
+        checks: The checks to plan.
+        samples: Inputs that look like those in production.
+        split: Cheap properties of the input that the plan may use, such as
+            `{"length": len}`. A property is only measured where the plan expects that to
+            pay for itself.
+        minimise: What to save, `"time"` or `"cost"`.
+        splits: The most questions about properties on one path.
+        smallest: The fewest samples on each side of such a question.
+        gain: How much better a more complex plan has to be, as a share.
     """
     group = checks.grouped(decide)
     formula = Formula(group)

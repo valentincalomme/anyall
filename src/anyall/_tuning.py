@@ -69,7 +69,9 @@ class TuningInfo(Data):
     kind: ClassVar[str] = "tuning"
 
     inputs: int
+    """Inputs seen."""
     explored: int
+    """How many of them were explored."""
     changes: int
     """How often the order changed."""
     rate: float
@@ -77,8 +79,9 @@ class TuningInfo(Data):
     extra: float
     """What exploring adds, as a share of what the checks take without it."""
     profile: Profile
-    """The statistics that are kept now, with the order in use."""
+    """The statistics that are kept now. Its `best` is the order in use."""
     minimise: Literal["time", "cost"]
+    """What tuning saves."""
     before: Usage
     """The written order, on the explored inputs that are kept."""
     after: Usage
@@ -212,6 +215,9 @@ class TunedChecks:
     """Checks that change their own order. Call it with an input, like `Checks`.
 
     Experimental: this can change in any release.
+
+    Create it once and keep it, because it holds the statistics. It can be used from
+    several threads.
     """
 
     def __init__(
@@ -370,9 +376,18 @@ def tune(
     Most inputs run as usual and are not measured. A few are explored: every
     check runs, in random order, so that later checks are observed too.
 
-    `explore` limits what that may add, as a share of the usual time or cost.
-    `window` is how many explored inputs to remember. `ttl` forgets
-    them after that many seconds.
+    Raises `ValueError` if an argument is out of range, or if you minimise cost and no
+    check has one.
+
+    Args:
+        decide: The builtin `all` or `any`, whichever you pass the results to.
+        checks: The checks to tune.
+        explore: What exploring may add, as a share of the usual time or cost. 0 turns it
+            off.
+        window: How many explored inputs to remember, at least 50.
+        ttl: Forget explored inputs after this many seconds.
+        gain: How much better a new order has to be, as a share.
+        minimise: What to save, `"time"` or `"cost"`.
     """
     return TunedChecks(
         decide,

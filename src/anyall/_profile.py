@@ -23,26 +23,35 @@ MAX_EXACT_CHECKS = 14
 
 @dataclass(frozen=True)
 class CheckStats:
-    """What was observed for one check, over the inputs it ran on."""
+    """What was measured for one check, over the inputs it ran on.
+
+    A check settles the answer if it fails with `all`, or passes with `any`.
+    """
 
     name: str
+    """Name of the check."""
     runs: int
+    """Number of inputs it ran on."""
     seconds: float
+    """Total time."""
     decided: int
+    """Number of inputs where it settled the answer."""
     raised: int
+    """Number of inputs where it raised an error."""
 
     @property
     def mean(self) -> float:
+        """Mean time per run."""
         return self.seconds / self.runs if self.runs else 0.0
 
     @property
     def rate(self) -> float:
-        """How often the check settled the outcome by itself."""
+        """Share of runs that settled the answer."""
         return self.decided / self.runs if self.runs else 0.0
 
     @property
     def rank(self) -> float:
-        """Seconds spent per outcome settled. Lower should run earlier."""
+        """Time per settled answer. Lower should run earlier. Infinite if it settled none."""
         return self.seconds / self.decided if self.decided else float("inf")
 
 
@@ -61,13 +70,17 @@ class Relation:
     """How the result of one check changes what to expect of another."""
 
     check: str
+    """The check it is about."""
     given: str
+    """The check whose result is known."""
     passed: bool
+    """Whether that check passed."""
     fails: float
     """Share of inputs that fail `check` when the result of `given` is known."""
     usual: float
     """Share of all inputs that fail `check`, where both checks ran."""
     inputs: int
+    """Number of inputs with that result for `given`."""
 
     def __str__(self) -> str:
         return (
@@ -82,8 +95,9 @@ class Outcome:
     """Sample inputs on which every check did the same."""
 
     results: tuple[Status, ...]
-    """What each check did, in the written order."""
+    """`"passed"`, `"failed"`, `"error"` or `"skipped"` for each check, in the written order."""
     inputs: int
+    """Number of inputs."""
     seconds: tuple[float, ...]
     """Total time of each check on these inputs, in the written order."""
 
@@ -315,21 +329,22 @@ def _greedy(size: int, step: Step) -> tuple[int, ...]:
 
 @dataclass(frozen=True)
 class Profile(Data):
-    """A suggested order for checks, with the numbers behind it."""
+    """A suggested order for checks, with the numbers behind it. Print it for the report."""
 
     kind: ClassVar[str] = "profile"
 
     recording: Recording
     order: tuple[int, ...]
+    """The suggested order, as positions in the written one."""
 
     @property
     def before(self) -> float:
-        """Mean time per input in the written order."""
+        """Predicted mean time per input in the written order."""
         return self.recording.mean_seconds(range(len(self.order)))
 
     @property
     def after(self) -> float:
-        """Mean time per input in the suggested order."""
+        """Predicted mean time per input in the suggested order."""
         return self.recording.mean_seconds(self.order)
 
     @property
@@ -424,7 +439,9 @@ class Comparison(Data):
     kind: ClassVar[str] = "comparison"
 
     before: float
+    """Mean time per input of the current version."""
     after: float
+    """Mean time per input of the other version."""
 
     @property
     def saving(self) -> float:
@@ -449,6 +466,14 @@ def compare(
 
     Each input goes to only one of the two, in turn, so that neither profits
     from work the other has already done for the same input.
+
+    Raises `ValueError` with fewer than two inputs, and any error that a check raises.
+
+    Args:
+        decide: The builtin `all` or `any`, whichever you pass the results to.
+        current: The version you have, as `Checks`, a `Plan` or `TunedChecks`.
+        other: The version to compare it with.
+        samples: Inputs that look like those in production.
     """
     decisive_result(decide)  # refuses anything but all and any
     versions = (current, other)
@@ -468,11 +493,18 @@ def compare(
 def profile(decide: Decide, checks: Checks, samples: Iterable[Any]) -> Profile:
     """Measure the checks on sample inputs and suggest their fastest order.
 
-    `decide` is `all` or `any`, whichever you pass the results to. The best order
-    for one is often a bad order for the other.
-
     Every check runs, so they must be read-only, and each one that calls a
-    database or an API will do so once per sample.
+    database or an API will do so once per sample. A check is only skipped on inputs
+    where a check that it relies on settled the answer.
+
+    An error in a check is counted and not raised. The suggested order never raises an
+    error on a sample where the written one does not.
+
+    Args:
+        decide: The builtin `all` or `any`, whichever you pass the results to. The best
+            order for one is often a bad order for the other.
+        checks: The checks to measure.
+        samples: Inputs that look like those in production.
     """
     recording = record(checks.grouped(decide), samples)
     return Profile(recording, recording.best_order())

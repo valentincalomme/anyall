@@ -28,15 +28,24 @@ def decisive_result(decide: Decide) -> bool:
 
 @dataclass(frozen=True, repr=False)
 class Explanation(Data):
-    """What each check returned for one input. Print it to see them all."""
+    """What each check returned for one input. Print it to see them all.
+
+    A check is skipped if a check that it relies on did not pass.
+    """
 
     kind: ClassVar[str] = "explanation"
 
     name: str
+    """Name of the check."""
     passed: bool | None
-    """None if it was skipped or raised an error, and nothing else settled it."""
+    """None if it was skipped or raised an error, and nothing else settled it.
+
+    Also None for all checks together, because that depends on whether you use `all` or `any`.
+    """
     error: Exception | None = None
+    """The error that the check raised."""
     parts: tuple[Explanation, ...] = ()
+    """An explanation for each check, and for each part of a group."""
 
     @property
     def failed(self) -> list[str]:
@@ -47,7 +56,7 @@ class Explanation(Data):
 
     @property
     def status(self) -> Status:
-        """What became of the check."""
+        """What became of the check: `"passed"`, `"failed"`, `"error"` or `"skipped"`."""
         if self.error is not None:
             return "error"
         if self.passed is None:
@@ -57,15 +66,21 @@ class Explanation(Data):
     def dict(self, *, messages: bool = False) -> Plain:
         """All of it as plain data that `json.dumps` accepts.
 
-        An error is given by its type. Its message can quote the input, so it is
-        only included if you ask for it.
+        Args:
+            messages: Also include the text of errors. It can quote the input, so by default
+                an error is given by its type alone.
         """
         content = super().dict()
         content["checks"] = [part._as_check(messages) for part in self.parts]
         return content
 
     def json(self, *, indent: int | None = None, messages: bool = False) -> str:
-        """All of it as JSON."""
+        """All of it as JSON.
+
+        Args:
+            indent: Spaces for each level. By default, everything is on one line.
+            messages: Also include the text of errors, as in `dict`.
+        """
         return as_json(self.dict(messages=messages), indent=indent)
 
     def _content(self) -> Plain:
@@ -104,6 +119,10 @@ class Results:
 
     A check runs when its result is asked for, and never twice, so what `all`
     already found out is reused when you iterate again or ask for an explanation.
+    If a check raises an error, iterating raises it too.
+
+    `bool(results)` raises `TypeError`, so that a forgotten `all` does not go unnoticed.
+    Printing shows what ran so far, without running anything.
     """
 
     def __init__(self, name: str, formula: Formula, tree: Tree | None, item: Any) -> None:
@@ -215,10 +234,15 @@ class Results:
 
 
 class Checks:
-    """Several checks. Call it with an input to get their results, for `all` or `any`."""
+    """Several checks. Call it with an input to get their results, for `all` or `any`.
+
+    Calling it does not run anything yet. It does not depend on the input, so define it once
+    and use it everywhere, also from several threads.
+    """
 
     def __init__(self, parts: Sequence[Predicate], name: str | None = None) -> None:
-        self.parts = tuple(parts)
+        self.parts: tuple[Predicate, ...] = tuple(parts)
+        """The checks and groups, in order."""
         self.__name__ = name or "checks"
         self.formula = Formula(self.grouped(all))
 
@@ -240,5 +264,13 @@ def checks(*parts: Predicate, name: str | None = None) -> Checks:
     """Define checks once, to use as `all(my_checks(item))` or `any(my_checks(item))`.
 
     They run one by one, in this order, for as long as `all` or `any` needs more.
+
+    Raises `ValueError` if a check appears twice or comes before one it relies on, and
+    `TypeError` if a check is async.
+
+    Args:
+        parts: Functions, or groups made with `some` or `every`. A function takes one input,
+            and passes if what it returns is true in Python. It must not change anything.
+        name: Shown in reports, `"checks"` by default.
     """
     return Checks(parts, name)

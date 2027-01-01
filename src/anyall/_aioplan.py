@@ -40,12 +40,15 @@ class Option:
     """
 
     checks: Checks
+    """The checks, run this way."""
     predicted: float
-    """From checks that ran one at a time, as if they do not slow each other down."""
+    """Time, from checks that ran one at a time, as if they do not slow each other down."""
     calls: float
+    """Number of calls."""
     cost: float
+    """Cost, in the unit you gave to `check`."""
     measured: float | None = None
-    """From running it like this, or None if it was not timed."""
+    """Time, from running it like this, or None if it was not timed."""
 
     @property
     def seconds(self) -> float:
@@ -69,17 +72,22 @@ class Plan(Data):
     """The fastest way to run the checks within the limits, and the alternatives.
 
     Experimental: this can change in any release.
+
+    Print it for the report.
     """
 
     kind: ClassVar[str] = "aio.plan"
 
     decide: Literal["all", "any"]
-
+    """What the results are passed to."""
     before: Option
+    """The way you wrote the checks."""
     after: Option
+    """The suggested way."""
     options: tuple[Option, ...]
-    """From the fewest calls (or lowest cost) to the least time."""
+    """The ways that were considered, from the fewest calls (or lowest cost) to the least time."""
     samples: int
+    """Number of inputs that the figures are based on."""
 
     @property
     def best(self) -> Checks:
@@ -151,13 +159,25 @@ async def plan(
     Experimental: this can change in any release.
 
     Running checks together saves waiting, but starts calls that turn out not to
-    be needed. `calls` and `cost` limit the mean number of calls and the
-    mean cost per input. `parallel` limits how many run at once.
+    be needed. `calls`, `cost` and `parallel` limit that.
 
     First every check runs on every sample, one at a time, to predict how long each
     way would take. A busy service can turn out slower than that, so the best
-    `trials` are then run for real on half of the samples, with `clients`
-    inputs at the same time. Set it to 0 to save those calls and trust the prediction.
+    ways are then run for real on half of the samples.
+
+    Raises `ValueError` with fewer than two samples, with more than seven checks, or if
+    nothing fits the limits.
+
+    Args:
+        decide: The builtin `all` or `any`, like the one of `aio` that you use.
+        checks: The checks to plan.
+        samples: Inputs that look like those in production.
+        calls: The most calls per input, on average.
+        cost: The highest cost per input, on average.
+        parallel: The most checks at the same time.
+        clients: How many inputs to handle at the same time while timing.
+        trials: How many ways to run for real. 0 saves those calls and trusts the prediction.
+        gain: How much faster a new way has to be, as a share.
     """
     ways = Ways(decide, checks)
     decisive = ways.decisive
@@ -380,8 +400,16 @@ async def compare(
 
     Experimental: this can change in any release.
 
-    Each input goes to only one of the two. `clients` is how many inputs are
-    handled at the same time, to see what happens when the service is busy.
+    Each input goes to only one of the two. A check that raises an error is timed like
+    any other. Raises `ValueError` with fewer than two inputs.
+
+    Args:
+        decide: The builtin `all` or `any`, like the one of `aio` that you use.
+        current: The version you have, as `aio.Checks` or `aio.TunedChecks`.
+        other: The version to compare it with.
+        samples: Inputs that look like those in production.
+        clients: How many inputs are handled at the same time, to see what happens when the
+            service is busy.
     """
     decisive = decisive_result(decide)
     items = list(samples)

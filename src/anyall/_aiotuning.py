@@ -53,9 +53,13 @@ class TuningInfo(Data):
     kind: ClassVar[str] = "aio.tuning"
 
     decide: Literal["all", "any"]
+    """What the results are passed to."""
     minimise: Literal["time", "cost"]
+    """What tuning saves."""
     inputs: int
+    """Inputs seen."""
     explored: int
+    """How many of them were explored."""
     changes: int
     """How often it started to run the checks in another way."""
     rate: float
@@ -217,6 +221,8 @@ class TunedChecks:
     """Async checks that change how they run. Call it with an input, like `aio.Checks`.
 
     Experimental: this can change in any release.
+
+    Create it once and keep it, because it holds the statistics. Use it from one event loop.
     """
 
     def __init__(
@@ -461,15 +467,27 @@ def tune(
 
     Experimental: this can change in any release.
 
-    It changes the order, and which checks run together. `parallel` is how many may
-    run at once, by default the size of the largest group you wrote with
-    `aio.together`. `calls` limits the mean number of calls per input.
+    It changes the order, and which checks run together.
 
     A few inputs are explored: every check runs, one at a time, in random order.
     A way that should be faster according to those is tried on real inputs first,
     in turns with the one in use. It only stays if it really is faster.
 
-    `explore`, `window`, `ttl`, `gain` and `minimise` work as in `anyall.tune`.
+    Raises `ValueError` if an argument is out of range, with more than seven checks, or if
+    you minimise cost and no check has one.
+
+    Args:
+        decide: The builtin `all` or `any`, like the one of `aio` that you use.
+        checks: The checks to tune.
+        calls: The most calls per input, on average.
+        parallel: The most checks at the same time, by default the size of the largest group
+            you wrote with `aio.together`.
+        explore: What exploring may add, as a share of the usual time or cost. Trials that
+            are lost may add as much again. 0 turns both off.
+        window: How many explored inputs to remember, at least 50.
+        ttl: Forget explored inputs after this many seconds.
+        gain: How much faster or cheaper a new way has to be, as a share.
+        minimise: What to save, `"time"` or `"cost"`.
     """
     return TunedChecks(
         decide,

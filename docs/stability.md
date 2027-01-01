@@ -4,9 +4,9 @@ Some parts of this package are settled, and others are still being tried out. Th
 
 | Stable | Experimental |
 | --- | --- |
-| [`checks`](reference/python.md#checks), [`some`](reference/python.md#some), [`every`](reference/python.md#every) and [`check`](reference/python.md#check) with `after` | [`plan`](reference/python.md#plan_1), and `cost` in `check` |
-| `explain()` | [`tune`](reference/python.md#tune) |
-| [`profile`](reference/python.md#profile) and [`compare`](reference/python.md#compare) | [async checks](guides/async.md), which is everything in [`aio`](reference/python.md#aio) |
+| [`checks`](reference/python.md#anyall.checks), [`some`](reference/python.md#anyall.some), [`every`](reference/python.md#anyall.every) and [`check`](reference/python.md#anyall.check) with `after` | [`plan`](reference/python.md#anyall.plan), and `cost` in `check` |
+| `explain()` | [`tune`](reference/python.md#anyall.tune) |
+| [`profile`](reference/python.md#anyall.profile) and [`compare`](reference/python.md#anyall.compare) | [async checks](guides/async.md), which is everything in [`aio`](reference/python.md#async-checks) |
 | | the command [`python -m anyall find`](guides/migrate.md#find-conditions-to-look-at) |
 
 A class belongs with the function that returns it. The [reference](reference/python.md) marks every experimental name, and so does its docstring, which your editor and `help()` show.

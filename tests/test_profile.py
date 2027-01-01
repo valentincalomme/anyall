@@ -212,6 +212,25 @@ def test_suggested_group_gives_the_same_answers() -> None:
     assert "suggested: checks(fast_often_decides, slow_never_decides)" in str(result)
 
 
+@pytest.mark.parametrize(
+    ("seconds", "warns"),
+    [pytest.param(1e-6, True, id="microseconds"), pytest.param(1e-3, False, id="milliseconds")],
+)
+def test_report_warns_when_checks_itself_costs_more_than_it_saves(
+    seconds: float, warns: bool
+) -> None:
+    def passes(x: int) -> bool:
+        time.sleep(seconds)
+        return True
+
+    def fails(x: int) -> bool:
+        return False
+
+    report = str(profile(all, checks(passes, fails), range(4)))
+    assert "suggested: checks(fails, passes)" in report
+    assert ("checks() itself adds" in report) is warns, report
+
+
 def test_report_mentions_errors() -> None:
     def broken(x: int) -> bool:
         raise RuntimeError

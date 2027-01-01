@@ -96,6 +96,16 @@ def test_errors_are_raised_unless_the_answer_is_known() -> None:
         asyncio.run(after_explaining())
 
 
+def test_explaining_first_does_not_turn_an_error_into_an_answer() -> None:
+    async def run() -> None:
+        results = aio.checks(fake("broken"), fake("fails"))({"broken": None, "fails": False})
+        await results.explain()
+        with pytest.raises(RuntimeError, match="broken"):
+            await aio.all(results)
+
+    asyncio.run(run())
+
+
 def test_refuses_mistakes_that_would_go_unnoticed() -> None:
     a = fake("a")
     b = fake("b", after=a)

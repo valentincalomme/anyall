@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
+from types import FunctionType
 from typing import Any, TypeVar, overload
 
 Predicate = Callable[[Any], Any]
@@ -47,7 +49,27 @@ def check(
 
 
 def name_of(predicate: Predicate) -> str:
-    return getattr(predicate, "__name__", None) or repr(predicate)
+    """How results show a check. For a lambda, that is where it was written."""
+    name = getattr(predicate, "__name__", None) or repr(predicate)
+    if name == "<lambda>" and isinstance(predicate, FunctionType):
+        code = predicate.__code__
+        return f"<lambda> at {Path(code.co_filename).name}:{code.co_firstlineno}"
+    return name
+
+
+def passes(predicate: Predicate, item: Any) -> bool:
+    """Run a check that is not async, and say if it passed."""
+    result = predicate(item)
+    if result is True or result is False:  # skips the slower test below for most checks
+        return result
+    if inspect.isawaitable(result):
+        # It always counts as true, so a check that nobody waited for would seem to pass.
+        # `Group` refuses async functions, but cannot tell that a lambda returns a coroutine.
+        if inspect.iscoroutine(result):
+            result.close()
+        msg = f"{name_of(predicate)} is async; use aio.checks"
+        raise TypeError(msg)
+    return bool(result)
 
 
 def cost_of(predicate: Predicate) -> float:
@@ -101,7 +123,7 @@ class Group:
     def __call__(self, item: Any) -> bool:
         decisive = self.decisive
         for predicate in self.checks:
-            if bool(predicate(item)) is decisive:
+            if passes(predicate, item) is decisive:
                 return decisive
         return not decisive
 

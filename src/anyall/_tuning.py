@@ -7,6 +7,7 @@ import random
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import takewhile
 from threading import Lock
 from time import monotonic, perf_counter
 from typing import Any, ClassVar, Literal
@@ -159,16 +160,12 @@ class TunedResults(Results):
     def _as_written(self, failing: Node, i: int) -> bool | Exception:
         """What the written order gives, if check i in this part raised an error."""
         decisive = self._tuned.decisive
-        for part in self._formula.root.parts:
-            if part is failing:
-                break
+        for part in takewhile(lambda part: part is not failing, self._formula.root.parts):
             while part.value(self._known) is None:
                 if error := next((self._errors[j] for j in part.checks if j in self._errors), None):
                     return error
-                ready = [j for j in part.open_checks(self._known) if self._can_run(j)]
-                if not ready:
-                    break  # it relies on the check that raised the error
-                super()._run(ready[0])
+                # One can always run: what it relies on comes earlier, and so has passed by now.
+                super()._run(next(j for j in part.open_checks(self._known) if self._can_run(j)))
             if part.value(self._known) is decisive:
                 return decisive
         return self._errors[i]

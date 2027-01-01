@@ -6,14 +6,6 @@ ignore = [
     # Nothing here gets input from others, and pytest needs assert
     "S",
 
-    # The name of a test says what it checks
-    "undocumented-public-class",
-    "undocumented-public-function",
-    "undocumented-public-init",
-    "undocumented-public-method",
-    "undocumented-public-module",
-    "undocumented-public-package",
-
     # Classes group the tests about one subject, so most tests don't use `self`
     "unused-self",
 

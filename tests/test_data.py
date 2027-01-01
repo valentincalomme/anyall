@@ -1,3 +1,5 @@
+"""Results can be stored and passed on as data, without the inputs."""
+
 import asyncio
 import json
 import time
@@ -22,6 +24,7 @@ SECRET = "ada@example.com"
 
 @check(cost=1)
 def known(user: dict[str, Any]) -> bool:
+    """Raise an error that repeats personal data, as real checks do."""
     if user["n"] % 50 == 0:
         msg = f"cannot read {user['email']}"
         raise ValueError(msg)
@@ -30,19 +33,23 @@ def known(user: dict[str, Any]) -> bool:
 
 @check(cost=5)
 def active(user: dict[str, Any]) -> bool:
+    """Take some time, and cost the most."""
     time.sleep(0.1)
     return bool(user["n"] % 2)
 
 
 def short(user: dict[str, Any]) -> bool:
+    """Settle only a few inputs."""
     return bool(user["n"] < 150)
 
 
 def region(user: dict[str, Any]) -> tuple[str, ...]:
+    """A property with a value that JSON doesn't have."""
     return ("eu",) if user["n"] % 2 else ("us",)
 
 
 async def waits(user: dict[str, Any]) -> bool:
+    """Stand in for a check that calls a service."""
     return bool(user["n"] % 5)
 
 
@@ -51,6 +58,7 @@ user_checks = checks(active, known, short, name="user_checks")
 
 
 def tuned(minimise: Any) -> Any:
+    """What self-tuning knows after it explored a few inputs."""
     tuning = tune(all, user_checks, minimise=minimise)
     tuning._rate = 1.0
     for user in USERS[1:9]:
@@ -70,90 +78,117 @@ RESULTS: dict[str, Any] = {
 }
 
 
-@pytest.mark.parametrize("kind", RESULTS)
-def test_every_result_survives_json_and_leaves_out_the_inputs(kind: str) -> None:
-    result = RESULTS[kind]()
-    data = result.dict()
-    assert data["kind"] == kind
-    assert json.loads(result.json()) == data
-    assert SECRET not in result.json(indent=2)
-    assert str(result)
+class TestEveryResult:
+    """What holds for each kind of result."""
+
+    @pytest.mark.parametrize("kind", RESULTS)
+    def test_survives_json_and_leaves_out_the_inputs(self, kind: str) -> None:
+        """Inputs can hold personal data, which should not end up in a log."""
+        result = RESULTS[kind]()
+        data = result.dict()
+        assert data["kind"] == kind
+        assert json.loads(result.json()) == data
+        assert SECRET not in result.json(indent=2)
+        assert str(result)
 
 
-def test_an_explanation_gives_the_message_of_an_error_only_when_asked() -> None:
-    explained = user_checks({"n": 50, "email": SECRET}).explain()
-    [_, broken, _] = explained.dict()["checks"]
-    assert broken == {"name": "known", "status": "error", "error": "ValueError", "checks": []}
-    [_, broken, _] = json.loads(explained.json(messages=True))["checks"]
-    assert broken["message"] == f"cannot read {SECRET}"
+class TestExplanation:
+    """The data of an explanation follows the checks."""
+
+    def test_nests_what_is_nested(self) -> None:
+        """A group has its own result, and those of its checks below it."""
+        nested = checks(some(active, short, name="usable"))({"n": 151, "email": ""}).explain()
+        [usable] = nested.dict()["checks"]
+        assert usable["status"] == "passed"
+        assert [(c["name"], c["status"]) for c in usable["checks"]] == [
+            ("active", "passed"),
+            ("short", "failed"),
+        ]
+
+    def test_gives_the_message_of_an_error_only_when_asked(self) -> None:
+        """A message often repeats a part of the input."""
+        explained = user_checks({"n": 50, "email": SECRET}).explain()
+        [_, broken, _] = explained.dict()["checks"]
+        assert broken == {"name": "known", "status": "error", "error": "ValueError", "checks": []}
+        [_, broken, _] = json.loads(explained.json(messages=True))["checks"]
+        assert broken["message"] == f"cannot read {SECRET}"
 
 
-def test_nested_checks_are_nested_in_the_data() -> None:
-    nested = checks(some(active, short, name="usable"))({"n": 151, "email": ""}).explain()
-    [usable] = nested.dict()["checks"]
-    assert usable["status"] == "passed"
-    assert [(c["name"], c["status"]) for c in usable["checks"]] == [
-        ("active", "passed"),
-        ("short", "failed"),
-    ]
+class TestProfile:
+    """The numbers of a profile fit together."""
+
+    def test_outcomes_add_up_to_the_checks(self) -> None:
+        """Each input is counted once in the outcomes, and once for each check."""
+        data = profile(all, user_checks, USERS).dict()
+        assert sum(o["inputs"] for o in data["outcomes"]) == data["samples"] == 200
+        for i, stats in enumerate(data["checks"]):
+            passed = sum(o["inputs"] for o in data["outcomes"] if o["results"][i] == "passed")
+            seconds = sum(o["seconds"][i] for o in data["outcomes"])
+            assert stats["passed"] == passed
+            assert stats["seconds"] == pytest.approx(seconds)
+            assert stats["runs"] == stats["passed"] + stats["failed"] + stats["raised"]
+
+    def test_has_no_rank_for_a_check_that_never_settles_anything(self) -> None:
+        """Infinity is not a number in JSON, so there is none."""
+        [only] = profile(all, checks(lambda x: True), [1, 2]).dict()["checks"]
+        assert only["rank"] is None
+
+    def test_passed_means_the_same_for_all_and_any(self) -> None:
+        """For `any`, a check that passes is the one that settles it. It still passed."""
+        [only] = profile(any, checks(active), USERS).dict()["checks"]
+        assert (only["passed"], only["failed"]) == (100, 100)
 
 
-def test_the_outcomes_of_a_profile_add_up_to_its_checks() -> None:
-    data = profile(all, user_checks, USERS).dict()
-    assert sum(o["inputs"] for o in data["outcomes"]) == data["samples"] == 200
-    for i, stats in enumerate(data["checks"]):
-        passed = sum(o["inputs"] for o in data["outcomes"] if o["results"][i] == "passed")
-        seconds = sum(o["seconds"][i] for o in data["outcomes"])
-        assert stats["passed"] == passed
-        assert stats["seconds"] == pytest.approx(seconds)
-        assert stats["runs"] == stats["passed"] + stats["failed"] + stats["raised"]
+class TestPlan:
+    """The data of a plan can be followed step by step."""
+
+    def test_shows_splits_and_checks(self) -> None:
+        """Each region has a check that only fails there, so the plan splits on the region."""
+
+        def slow_if(wanted: tuple[str, ...]) -> Any:
+            def run(user: dict[str, Any]) -> bool:
+                return user["n"] % 10 > 6 if region(user) == wanted else True
+
+            return check(cost=1)(run)
+
+        eu, us = slow_if(("eu",)), slow_if(("us",))
+        data = plan(
+            all, checks(eu, us), USERS * 2, split={"region": region}, minimise="cost"
+        ).dict()
+        split = data["steps"]
+        assert (split["step"], split["property"], split["operator"]) == ("split", "region", "==")
+        assert split["value"] in {"('eu',)", "('us',)"}
+        assert {split["yes"]["position"], split["no"]["position"]} == {0, 1}
+        assert split["yes"]["passed"]["passed"] == {"step": "answer", "answer": True}
 
 
-def test_a_check_that_never_settles_anything_has_no_time_per_settled_input() -> None:
-    [only] = profile(all, checks(lambda x: True), [1, 2]).dict()["checks"]
-    assert only["rank"] is None
+class TestTuning:
+    """The data of self-tuning has the units apart."""
+
+    def test_keeps_time_and_cost_apart(self) -> None:
+        """A cost in dollars and a time in seconds must never be added up."""
+        data = tuned("cost").dict()
+        assert data["before"]["cost"] >= 5, "the cost of `active` is missing"
+        assert data["before"]["seconds"] == pytest.approx(0.1)
+        assert data["checks"][0]["mean"] == pytest.approx(0.1)
 
 
-def test_passed_means_the_same_for_any() -> None:
-    [only] = profile(any, checks(active), USERS).dict()["checks"]
-    assert (only["passed"], only["failed"]) == (100, 100)
+class TestValues:
+    """The value of a property can be anything, and JSON takes only a few types."""
 
-
-def test_the_steps_of_a_plan_show_splits_and_checks() -> None:
-    def slow_if(wanted: tuple[str, ...]) -> Any:
-        def run(user: dict[str, Any]) -> bool:
-            return user["n"] % 10 > 6 if region(user) == wanted else True
-
-        return check(cost=1)(run)
-
-    eu, us = slow_if(("eu",)), slow_if(("us",))
-    data = plan(all, checks(eu, us), USERS * 2, split={"region": region}, minimise="cost").dict()
-    split = data["steps"]
-    assert (split["step"], split["property"], split["operator"]) == ("split", "region", "==")
-    assert split["value"] in {"('eu',)", "('us',)"}
-    assert {split["yes"]["position"], split["no"]["position"]} == {0, 1}
-    assert split["yes"]["passed"]["passed"] == {"step": "answer", "answer": True}
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        (3, 3),
-        (2.5, 2.5),
-        (True, True),
-        (None, None),
-        ("eu", "eu"),
-        (float("inf"), "inf"),
-        (("eu", 1), "('eu', 1)"),
-    ],
-)
-def test_values_of_properties_become_plain(value: Any, expected: Any) -> None:
-    assert plain(value) == expected
-    assert type(plain(value)) is type(expected)
-
-
-def test_tuning_keeps_time_and_cost_apart() -> None:
-    data = tuned("cost").dict()
-    assert data["before"]["cost"] >= 5
-    assert data["before"]["seconds"] == pytest.approx(0.1)
-    assert data["checks"][0]["mean"] == pytest.approx(0.1)
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            pytest.param(3, 3, id="a whole number"),
+            pytest.param(2.5, 2.5, id="a number"),
+            pytest.param(True, True, id="a boolean"),
+            pytest.param(None, None, id="nothing"),
+            pytest.param("eu", "eu", id="text"),
+            pytest.param(float("inf"), "inf", id="infinity, which JSON doesn't have"),
+            pytest.param(("eu", 1), "('eu', 1)", id="anything else"),
+        ],
+    )
+    def test_become_plain(self, value: Any, expected: Any) -> None:
+        """Numbers, text and booleans stay what they are, and the rest becomes text."""
+        assert plain(value) == expected
+        assert type(plain(value)) is type(expected)

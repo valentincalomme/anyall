@@ -162,10 +162,11 @@ def dotted(node: ast.expr) -> str | None:
 
 def walk_here(node: ast.AST) -> Iterator[ast.AST]:
     """Like ast.walk, without the bodies of functions that are only defined here."""
+    if isinstance(node, Function | ast.Lambda | ast.ClassDef):
+        return
     yield node
     for child in ast.iter_child_nodes(node):
-        if not isinstance(child, Function | ast.Lambda | ast.ClassDef):
-            yield from walk_here(child)
+        yield from walk_here(child)
 
 
 class Index:

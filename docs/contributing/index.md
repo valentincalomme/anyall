@@ -51,9 +51,10 @@ Users import everything from `anyall` and `anyall.aio`. The other modules start 
 
 ## Write tests
 
-- Name a test after what anyall should do, so that a failure explains itself.
+- Name a test after what anyall should do, so that a failure explains itself. Its docstring says why that matters.
+- The ordinary tests cover every line and branch. If a test can't reach a line, remove the line.
 - Every test runs on the fake clock of `tests/clock.py`. `time.sleep` and `asyncio.sleep` move it forward at once, so a test about slow checks is still fast, and gives the same result on a busy machine.
-- Another order must never give another answer. If you change how an order is chosen, `tests/test_same_answer.py` tries it on random checks and inputs.
+- Another order must never give another answer. If you change how an order is chosen, `tests/properties` tries it on random checks and inputs.
 - A bug gets a test that fails because of it, before the fix.
 
 ## Write documentation

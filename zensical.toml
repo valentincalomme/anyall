@@ -63,6 +63,7 @@ icon = "fontawesome/brands/python"
 link = "https://pypi.org/project/anyall/"
 
 [project.theme]
+custom_dir = ".config/theme"
 language = "en"
 logo = "assets/logo.png"
 favicon = "assets/logo.png"

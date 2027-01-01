@@ -180,7 +180,7 @@ def test_every_error_is_explained() -> None:
 def test_links_in_the_readme_lead_to_pages() -> None:
     """PyPI keeps showing the README after a page has moved."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    links = re.findall(r"https://valentincalomme\.github\.io/anyall/([\w/-]*)[)#]", text)
+    links = re.findall(r"https://valentincalomme\.github\.io/anyall/(?:dev/)?([\w/-]*)[)#]", text)
     assert links
     for link in links:
         page = DOCS / link

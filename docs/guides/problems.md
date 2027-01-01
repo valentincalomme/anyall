@@ -31,7 +31,6 @@ Most of these are raised as soon as the code that defines the checks runs, so th
 | `a comparison takes at least two inputs` | Each version gets half of the inputs. A few hundred give a steadier number |
 | `a plan takes at least two samples` | Half of the samples make the plan, and half judge it. Start with a few hundred |
 | `too many checks or properties to plan; plan smaller groups separately` | Leave out properties in `split`, or make a plan for a part of the checks |
-| `… was not written by anyall, so nothing was changed` | `python -m anyall skill` found instructions that are your own, or a link to them. Move or remove that file first, or keep it and skip the command |
 | `this handles up to … checks` | `aio.plan` and `aio.tune` try the combinations of checks, and there are too many. Put checks that belong together in one function |
 | `any stops when a check passes, so none can rely on another passing` | `aio.plan` and `aio.tune` got `any` with checks that have `after`. Use `all`, or remove `after` |
 | `no way to stay within the limits; the least is … calls and a cost of … per input` | Raise `calls` or `cost` to at least these numbers |
@@ -44,6 +43,12 @@ Most of these are raised as soon as the code that defines the checks runs, so th
 | `window must be at least …` | With fewer explored inputs, the choice would be a guess |
 | `minimise must be "time" or "cost"` | There is no other goal |
 | `no check has a cost; set one with @check(cost=...), or use "time"` | Say [what a call costs](plans.md) for at least one check |
+
+## When you write instructions for agents
+
+| Message | What to do |
+| --- | --- |
+| `… was not written by anyall, so nothing was changed` | `python -m anyall skill` found instructions that are your own, or a link to them. Move or remove that file first, or keep it and skip the command |
 
 ## It works, but not as you expected
 

@@ -61,6 +61,7 @@ def test_the_tutorial(
 
 def test_an_explanation_as_json() -> None:
     """Programs are written after this example, so its keys have to exist."""
+
     def has_lines(order: dict[str, int]) -> bool:
         return order["lines"] > 0
 

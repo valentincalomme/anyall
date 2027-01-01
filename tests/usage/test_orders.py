@@ -39,7 +39,7 @@ def test_validate_an_order() -> None:
 
     # --8<-- [start:relations]
     for relation in result.relations:
-        print(relation.check, relation.given, relation.rate)
+        print(relation.check, relation.given, relation.fails)
     # --8<-- [end:relations]
 
     fresh_orders = sample_orders

@@ -55,6 +55,7 @@
 !/src/**/
 !/src/**/*.py
 !/src/**/py.typed
+!/src/anyall/.agents/skills/anyall/SKILL.md
 
 # Tests, with the examples that the documentation shows
 !/tests/

@@ -27,7 +27,7 @@ classifiers = [
 
 [project.urls]
 Repository = "https://github.com/valentincalomme/anyall"
-Documentation = "https://github.com/valentincalomme/anyall/blob/main/docs/index.md"
+Documentation = "https://valentincalomme.github.io/anyall/"
 Changelog = "https://github.com/valentincalomme/anyall/blob/main/CHANGELOG.md"
 Issues = "https://github.com/valentincalomme/anyall/issues"
 

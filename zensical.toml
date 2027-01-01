@@ -22,6 +22,7 @@ nav = [
             { "Common patterns" = "guides/patterns.md" },
             { "Move to checks" = "guides/migrate.md" },
             { "Use results as data" = "guides/data.md" },
+            { "Work with coding agents" = "guides/agents.md" },
             { "Problems and solutions" = "guides/problems.md" },
         ] },
         { "Find a good order" = [

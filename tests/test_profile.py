@@ -183,7 +183,7 @@ class TestRelations:
             fails = DECIDED if i < 40 else UNDECIDED
             recording.add([fails, fails], [1.0, 1.0])
         strongest = recording.relations()[0]
-        assert (strongest.passed, strongest.rate) == (False, 1.0)
+        assert (strongest.passed, strongest.fails) == (False, 1.0)
         assert strongest.usual == pytest.approx(0.4)
         assert "fails 100% of the time (40% overall, 40 inputs)" in str(strongest)
         assert len(recording.relations(min_inputs=50)) == 2
@@ -201,7 +201,7 @@ class TestRelations:
         """The report shows them, and so does the attribute."""
         both = checks(lambda x: x < 50, lambda x: x < 51)
         [first, *_] = profile(all, both, range(100)).relations
-        assert first.rate == 1
+        assert first.fails == 1
 
 
 class TestReport:

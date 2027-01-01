@@ -4,6 +4,32 @@ What changed in each release, for people who use the package. What you can rely 
 
 <!-- towncrier release notes start -->
 
+## 0.1.0 (2027-01-01)
+
+The first release with a stable part: code that uses it keeps working. [Stable and experimental](https://valentincalomme.github.io/anyall/stability/) lists what is in it. The changes below are since 0.1.0rc0.
+
+### Added
+
+- Add `python -m anyall skill`, which writes instructions for coding agents to a project. ([#22](https://github.com/valentincalomme/anyall/pull/22))
+- Add a warning to `profile` when another order saves less than `checks` itself adds. ([#18](https://github.com/valentincalomme/anyall/pull/18))
+
+### Changed
+
+- Rename `rate` to `fails` in `Relation` and its JSON, because `rate` of a single check means something else. ([#22](https://github.com/valentincalomme/anyall/pull/22))
+- Show a `lambda` with its file and line, so that several of them can be told apart. ([#18](https://github.com/valentincalomme/anyall/pull/18))
+
+### Fixed
+
+- Fix `explain()` changing what `all` or `any` gives afterwards. If a check raises an error before the answer is known, that error is raised, also when a later check would have settled it. ([#18](https://github.com/valentincalomme/anyall/pull/18))
+- Fix async checks that `checks` could not recognise, such as a `lambda` that returns a coroutine. They counted as a pass, and now raise a `TypeError`. ([#18](https://github.com/valentincalomme/anyall/pull/18))
+- Fix a check that raised an error running again on the same results. Its error is raised again instead. ([#18](https://github.com/valentincalomme/anyall/pull/18))
+- Fix pytest showing an explanation twice in a failed test, by giving results a short `repr`. ([#18](https://github.com/valentincalomme/anyall/pull/18))
+
+### Experimental
+
+- Mark all async checks as experimental, because `some` and `every` do not take them yet. ([#22](https://github.com/valentincalomme/anyall/pull/22))
+- Ignore slow calls inside a nested function when `find` guesses whether a check is slow. ([#21](https://github.com/valentincalomme/anyall/pull/21))
+
 ## 0.1.0rc0 (2026-12-28)
 
 The first release, to try out.

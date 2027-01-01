@@ -48,11 +48,13 @@ Most of these are raised as soon as the code that defines the checks runs, so th
 
 **The suggested order is hardly faster.** That is common. See [when a new order does not help](profile.md#when-a-new-order-does-not-help).
 
+**A profile says that the order saves less than `checks()` itself adds.** Your checks are too quick for the order to matter. Write them with `and` or `or`, and keep `checks` only if you want `explain()`.
+
 **`compare` finds less than `profile` predicted.** The inputs may differ from the sample, or checks share work. See [Confirm the saving](profile.md#confirm-the-saving).
 
 **Another order gives another answer.** A check probably [changes its input](profile.md#checks-that-change-their-input), or doesn't always return the same.
 
-**A report shows `<lambda>`.** Use a named function, or set the name as in [Give a check a setting](patterns.md#give-a-check-a-setting).
+**A report shows `<lambda>` with a file and a line.** A `lambda` has no name of its own, so that is where it was written. Use a named function, or set the name as in [Give a check a setting](patterns.md#give-a-check-a-setting).
 
 **Self-tuning never changes the order.** It needs 50 explored inputs, and an order that is at least 5% faster. `print(tuned.info())` shows how far it is.
 

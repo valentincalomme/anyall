@@ -38,7 +38,7 @@ Each guide is about one subject. If anyall is new to you, [get started](../start
 
 - :lucide-hourglass:{ .lg .middle } **[Fan out or wait](async.md)**
 
-    Choose which async checks to run at the same time.
+    Choose which async checks to run at the same time. Experimental.
 
 - :lucide-refresh-cw:{ .lg .middle } **[Self-tuning](self-tuning.md)**
 

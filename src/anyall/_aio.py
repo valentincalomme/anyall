@@ -20,12 +20,18 @@ class Together:
 
 
 def together(*checks: Predicate) -> Together:
-    """Run these checks at the same time, inside `aio.checks`."""
+    """Run these checks at the same time, inside `aio.checks`.
+
+    Experimental: this can change in any release.
+    """
     return Together(checks)
 
 
 class Checks:
-    """Several checks, of which some are async. Call it with an input to get results."""
+    """Several checks, of which some are async. Call it with an input to get results.
+
+    Experimental: this can change in any release.
+    """
 
     def __init__(self, stages: Iterable[Iterable[Predicate]], name: str | None = None) -> None:
         self.stages = tuple(tuple(stage) for stage in stages)
@@ -64,6 +70,8 @@ class Checks:
 def checks(*parts: Predicate | Together, name: str | None = None) -> Checks:
     """Define checks of which some are async, for `aio.all` and `aio.any`.
 
+    Experimental: this can change in any release.
+
     They run one by one in this order, except for those inside `together(...)`.
     """
     stages = [part.checks if isinstance(part, Together) else (part,) for part in parts]
@@ -78,6 +86,8 @@ async def call(check: Predicate, item: Any) -> bool:
 
 class Results:
     """The results for one input. Pass it to `aio.all` or `aio.any`.
+
+    Experimental: this can change in any release.
 
     No check that finished runs twice, so `explain` only adds what is missing.
     """

@@ -57,7 +57,7 @@ class Relation:
     check: str
     given: str
     passed: bool
-    rate: float
+    fails: float
     """Share of inputs that fail `check` when the result of `given` is known."""
     usual: float
     """Share of all inputs that fail `check`, where both checks ran."""
@@ -66,7 +66,7 @@ class Relation:
     def __str__(self) -> str:
         return (
             f"when {self.given} {'passes' if self.passed else 'fails'}, "
-            f"{self.check} fails {self.rate:.0%} of the time "
+            f"{self.check} fails {self.fails:.0%} of the time "
             f"({self.usual:.0%} overall, {self.inputs:,} inputs)"
         )
 
@@ -221,7 +221,7 @@ class Recording:
                         found.append(
                             Relation(name_of(other), name_of(given), passed, rate, usual, inputs)
                         )
-        return sorted(found, key=lambda r: -abs(r.rate - r.usual))
+        return sorted(found, key=lambda r: -abs(r.fails - r.usual))
 
     def raises_more(self, order: Sequence[int]) -> bool:
         """Whether this order raises an error on an input where the written one does not."""

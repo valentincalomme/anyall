@@ -57,7 +57,7 @@ You define your checks once:
 
     ---
 
-    Run checks that call a database or an API one by one, or at the same time.
+    Run checks that call a database or an API one by one, or at the same time. [Experimental](stability.md).
 
     [Fan out or wait](guides/async.md)
 

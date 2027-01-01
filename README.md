@@ -69,10 +69,11 @@ failed   is_new
 
 - **Explain:** show every check that failed, not only the first.
 - **Profile:** measure how long each check takes, how often it fails and how the checks relate, and suggest an order.
-- **Async:** run checks that wait for a database or an API one by one or together.
+- **Async** (experimental): run checks that wait for a database or an API one by one or together.
 - **Plan** (experimental): choose the next check from earlier results and properties of the input, or find out which async checks to run together.
 - **Self-tune** (experimental): keep measuring while the code runs, and change the order when another one is faster. This is a [multi-armed bandit](https://valentincalomme.github.io/anyall/guides/how-it-works/#self-tuning-as-a-multi-armed-bandit) problem.
 - **Find** (experimental): `python -m anyall find src` lists conditions in your own code where the order may matter. It only reads the code.
+- **Coding agents:** `python -m anyall skill` tells them how to use anyall, and when plain Python is better.
 
 Every result can be printed, or passed on as [data or JSON](https://valentincalomme.github.io/anyall/guides/data/).
 

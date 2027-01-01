@@ -1,5 +1,8 @@
 # Fan out or wait
 
+!!! warning "Experimental"
+    Everything in `aio` can change in any release. See [Stable and experimental](../stability.md).
+
 When checks wait for a database or an API, there is a choice that ordinary checks do not have. Run them one by one, and you never make a call you did not need. Run them together, and you wait less, but some calls turn out to be wasted. Often the best answer is in between.
 
 ## Define async checks
@@ -10,6 +13,8 @@ When checks wait for a database or an API, there is a choice that ordinary check
 --8<-- "tests/usage/test_waiting.py:define"
 ```
 
+`some` and `every` don't take async checks yet. So you can't say that one of two async checks has to pass, other than in a check of your own that waits for both.
+
 As soon as one check settles the answer, the others in the same group are cancelled. A check with `after` never starts before the check it relies on has passed. Ordinary functions are allowed too, but they block everything else while they run.
 
 Explaining works as before, and only runs what has no result yet:
@@ -19,9 +24,6 @@ Explaining works as before, and only runs what has no result yet:
 ```
 
 ## Let a plan choose
-
-!!! warning "Experimental"
-    `aio.plan` can change in any release. So can `aio.tune`, below. The rest of this page is stable. See [Stable and experimental](../stability.md).
 
 ```python
 --8<-- "tests/usage/test_waiting.py:plan"

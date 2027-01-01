@@ -152,7 +152,7 @@ How the result of one check changes what to expect of another.
 | `check` | the check it is about |
 | `given` | the check whose result is known |
 | `passed` | whether that check passed |
-| `rate` | share of those inputs that fail `check` |
+| `fails` | share of those inputs that fail `check` |
 | `usual` | share of all inputs that fail `check` |
 | `inputs` | number of inputs with that result for `given` |
 
@@ -294,9 +294,13 @@ Print it for a summary.
 
 ### `aio`
 
+*[Experimental](../stability.md).*
+
 The module for async checks: `from anyall import aio`. Do not import its `all` and `any` by name, because they would hide the builtins. See [Fan out or wait](../guides/async.md).
 
 ### `aio.checks`
+
+*[Experimental](../stability.md).*
 
 `aio.checks(*parts, name=None)`
 
@@ -304,11 +308,15 @@ Like [`checks`](#checks), for checks of which some are async. `parts` are functi
 
 ### `aio.together`
 
+*[Experimental](../stability.md).*
+
 `aio.together(*checks)`
 
 Runs these checks at the same time, inside `aio.checks`.
 
 ### `aio.Checks`
+
+*[Experimental](../stability.md).*
 
 Call it with an input to get [`aio.Results`](#aioresults).
 
@@ -319,6 +327,8 @@ Call it with an input to get [`aio.Results`](#aioresults).
 
 ### `aio.Results`
 
+*[Experimental](../stability.md).*
+
 The results for one input, to pass to `aio.all` or `aio.any`. A check that finished never runs again.
 
 | Method | Meaning |
@@ -327,11 +337,15 @@ The results for one input, to pass to `aio.all` or `aio.any`. A check that finis
 
 ### `aio.all`
 
+*[Experimental](../stability.md).*
+
 `await aio.all(results)`
 
 Like `all`. Stops at the first check that fails and cancels those still running. If a check raises an error, it is raised, unless another check already settled the answer.
 
 ### `aio.any`
+
+*[Experimental](../stability.md).*
 
 `await aio.any(results)`
 
@@ -448,6 +462,8 @@ Print it for a summary.
 | `dict()`, `json(indent=None)` | the summary as [data](../guides/data.md) |
 
 ### `aio.compare`
+
+*[Experimental](../stability.md).*
 
 `await aio.compare(decide, current, other, samples, clients=1)`
 

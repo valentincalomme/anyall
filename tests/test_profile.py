@@ -231,7 +231,7 @@ def test_relations_show_how_one_result_predicts_another() -> None:
         fails = DECIDED if i < 40 else UNDECIDED
         recording.add([fails, fails], [1.0, 1.0])
     strongest = recording.relations()[0]
-    assert (strongest.passed, strongest.rate) == (False, 1.0)
+    assert (strongest.passed, strongest.fails) == (False, 1.0)
     assert strongest.usual == pytest.approx(0.4)
     assert "fails 100% of the time (40% overall, 40 inputs)" in str(strongest)
     assert len(recording.relations(min_inputs=50)) == 2

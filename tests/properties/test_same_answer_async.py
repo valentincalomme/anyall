@@ -24,6 +24,9 @@ def test_together_and_planned(made: tuple[Case, aio.Checks]) -> None:
                 await results.explain()
                 after = await async_answer(case.decide, results)
                 assert_right(case, after, item)
+                if all(len(stage) == 1 for stage in way.stages):
+                    assert after == before, item
+                # If checks run together, whichever finishes first decides: an error or an answer.
                 assert before in {"error", after}, item
 
     asyncio.run(main())
@@ -61,6 +64,9 @@ def test_self_tuning_in_any_way(
             await results.explain()
             after = await async_answer(case.decide, results)
             assert_right(case, after, item)
+            if all(len(stage) == 1 for stage in way):
+                assert after == before, item
+            # If checks run together, whichever finishes first decides: an error or an answer.
             assert before in {"error", after}, item
 
     asyncio.run(main())

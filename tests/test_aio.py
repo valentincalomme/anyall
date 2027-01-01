@@ -126,6 +126,17 @@ class TestErrors:
         with pytest.raises(RuntimeError):
             asyncio.run(after_explaining())
 
+    def test_do_not_become_an_answer_by_explaining_first(self) -> None:
+        """Without the explanation, the second check would never have run."""
+
+        async def run() -> None:
+            results = aio.checks(fake("broken"), fake("fails"))({"broken": None, "fails": False})
+            await results.explain()
+            with pytest.raises(RuntimeError, match="broken"):
+                await aio.all(results)
+
+        asyncio.run(run())
+
 
 class TestPlan:
     """A plan finds the fastest way within your limits."""

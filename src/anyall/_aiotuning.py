@@ -174,7 +174,7 @@ class TunedResults(Results):
                 elif result is not None:
                     self._known[check] = result
             await tuned.learn(row)
-            return await super().decide(decisive)
+            return await self._decide_as_written(decisive)
         start = perf_counter()
         tuned.running += 1
         try:
@@ -193,20 +193,24 @@ class TunedResults(Results):
             # this. Run those checks to give the answer it would give.
             # One of the stages has the check that raised, so this never gets past the last.
             stages = iter(self._tuned.ways.checks.stages)
-            while decisive not in self._known.values():
+            settled = False
+            while not settled:
                 stage = next(stages)
                 for check in stage:
-                    if self._can_run(check) and decisive not in self._known.values():
+                    if self._can_run(check) and decisive not in map(self._known.get, stage):
                         await self._run([check], decisive)
-                self._raise_error_in(stage, decisive)
+                settled = self._is_settled_by(stage, decisive)
             return decisive
 
     def _all_known(self) -> bool:
         return len(self._known) == len(self._checks.checks)
 
     async def explain(self) -> Explanation:
-        self._checks = self._tuned.ways.checks  # to show them in the written order
-        return await super().explain()
+        in_use, self._checks = self._checks, self._tuned.ways.checks
+        try:  # in the written order, to show them that way
+            return await super().explain()
+        finally:
+            self._checks = in_use
 
 
 class TunedChecks:

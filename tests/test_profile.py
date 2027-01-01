@@ -216,3 +216,23 @@ class TestReport:
         assert "broken raised an error on 3 of 3 inputs" in str(
             profile(all, checks(broken), range(3))
         )
+
+    @pytest.mark.parametrize(
+        ("seconds", "warns"),
+        [pytest.param(1e-6, True, id="microseconds"), pytest.param(1e-3, False, id="milliseconds")],
+    )
+    def test_warns_when_checks_itself_costs_more_than_it_saves(
+        self, seconds: float, warns: bool
+    ) -> None:
+        """Then `and` in the better order is faster than using this package."""
+
+        def passes(x: int) -> bool:
+            time.sleep(seconds)
+            return True
+
+        def fails(x: int) -> bool:
+            return False
+
+        report = str(profile(all, checks(passes, fails), range(4)))
+        assert "suggested: checks(fails, passes)" in report
+        assert ("checks() itself adds" in report) is warns, report

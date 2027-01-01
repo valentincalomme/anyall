@@ -1,12 +1,13 @@
 """Tests for the results of checks on one input, and their explanation."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from anyall import check, checks, some
+from anyall import check, checks, every, some, tune
 
 
 @check
@@ -32,6 +33,17 @@ def is_big(x: int) -> bool:
 
 
 number_checks = checks(is_number, is_positive, some(is_even, is_big, name="shape"))
+
+
+def broken(_: object) -> bool:
+    """Stand in for a check that can't reach its service."""
+    msg = "no connection"
+    raise ValueError(msg)
+
+
+async def is_reachable(_: object) -> bool:
+    """Stand in for a check that waits for a service."""
+    return False
 
 
 def counted(ran: list[str], name: str, result: bool) -> Callable[[object], bool]:
@@ -97,7 +109,8 @@ class TestExplanation:
         """Printing in a debugger must not call a service."""
         results = number_checks(-3)
         assert not all(results)
-        assert "skipped  shape" in repr(results)
+        assert "skipped  shape" in str(results)
+        assert repr(results) == "<results of checks: 1 passed, 1 failed, 1 skipped>"
 
     def test_leaves_out_a_check_if_what_it_relies_on_failed(self) -> None:
         """Without that, an explanation would be full of errors about the same cause."""
@@ -107,31 +120,81 @@ class TestExplanation:
         assert "skipped  is_positive" in str(explanation)
         assert "error      is_even: TypeError" in str(explanation)
 
+    def test_names_a_lambda_by_its_place_in_the_code(self) -> None:
+        """Lambdas have no name of their own, and several of them would look the same."""
+        first = checks(
+            lambda x: x > 0,
+            lambda x: x > 5,
+        )(3).explain()
+        names = [part.name for part in first.parts]
+        assert all(name.startswith("<lambda> at test_results.py:") for name in names), names
+        assert first.failed == names[1:]
+        assert len(set(names)) == 2, names
+
 
 class TestErrors:
     """An error in a check is raised, and never counted as a pass or a failure."""
 
     def test_are_raised_each_time(self) -> None:
         """Nobody knows whether the check would have passed, so there is no answer."""
-
-        def broken(x: object) -> bool:
-            msg = "no connection"
-            raise RuntimeError(msg)
-
         results = checks(is_number, broken)(1)
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError, match="no connection"):
             all(results)
         assert results.explain().failed == ["broken"]
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError, match="no connection"):
             all(results)
 
     def test_do_not_change_an_answer_that_was_known(self) -> None:
         """The group passed on its first check, so the error in the second one is harmless."""
-
-        def broken(_: object) -> bool:
-            raise ValueError
-
         results = checks(some(is_even, broken))(2)
         assert all(results)
         assert "error" in str(results.explain())
         assert all(results)
+
+    @pytest.mark.parametrize("decide", [all, any])
+    @pytest.mark.parametrize("tuned", [False, True], ids=["as written", "tuned"])
+    def test_do_not_become_an_answer_by_explaining_first(
+        self, decide: Callable[[Iterable[object]], bool], tuned: bool
+    ) -> None:
+        """A later check would settle it, but `decide` never gets that far without `explain`."""
+        later = is_even if decide is any else is_big
+        written = checks(broken, later)
+        results = tune(decide, written, explore=0)(2) if tuned else written(2)
+        results.explain()
+        with pytest.raises(ValueError, match="no connection"):
+            decide(results)
+
+    def test_do_not_make_a_check_run_again(self) -> None:
+        """A check that failed once can still cost money, or take long to fail."""
+        ran = []
+
+        def paid(_: object) -> bool:
+            ran.append("paid")
+            msg = "no connection"
+            raise ValueError(msg)
+
+        results = checks(paid)(1)
+        for _ in range(2):
+            with pytest.raises(ValueError, match="no connection"):
+                all(results)
+        results.explain()
+        assert ran == ["paid"]
+
+    @pytest.mark.parametrize("group", [checks, some, every])
+    def test_include_an_async_check_in_disguise(self, group: Callable[..., Any]) -> None:
+        """A coroutine is true in Python, so forgetting to wait for it looks like a pass."""
+        # Only the lambda hides that this check is async.
+        # ruff: ignore[unnecessary-lambda]
+        hidden = group(lambda x: is_reachable(x))
+        with pytest.raises(TypeError, match=r"async; use aio\.checks"):
+            all(hidden(1)) if group is checks else hidden(1)
+
+    def test_include_anything_else_that_has_to_be_awaited(self) -> None:
+        """Some libraries return an object of their own instead of a coroutine."""
+
+        class Request:
+            def __await__(self) -> Iterator[None]:
+                yield
+
+        with pytest.raises(TypeError, match=r"async; use aio\.checks"):
+            all(checks(lambda _: Request())(1))

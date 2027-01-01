@@ -149,20 +149,19 @@ class TestAnswers:
         """An input can't be explored any more if some of its checks already ran."""
         tuned = tune(all, checks(fake("a", 1), fake("b", 1)))
         tuned._rate = 1.0
-        results = tuned({"a": "error", "b": True})
-        assert results.explain().failed == ["a"]
-        with pytest.raises(ValueError, match="a"):
-            all(results)
+        results = tuned({"a": True, "b": True})
+        assert results.explain().failed == []
+        assert all(results)
         assert tuned.info().explored == 0
 
-    def test_ask_again_about_an_error(self) -> None:
-        """Both b and c raise. Asking twice must not turn that into an answer."""
+    def test_raise_the_error_that_comes_first_as_written(self) -> None:
+        """Both b and c raise. In the written order, c would never have run."""
         tuned = tune(all, checks(*(fake(name, 1) for name in "abc")))
         tuned.order, tuned._rate = (1, 2, 0), 0.0
         results = tuned({"a": True, "b": "error", "c": "error"})
-        for _ in range(3):
-            with pytest.raises(ValueError, match=r"b|c"):
-                all(results)
+        results.explain()
+        with pytest.raises(ValueError, match="b"):
+            all(results)
 
     def test_can_be_traced_to_the_order_in_use(self) -> None:
         """The text shows it as you would write it."""

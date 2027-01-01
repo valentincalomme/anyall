@@ -36,8 +36,7 @@ class TestWrittenOrder:
             before = answer(case.decide, lambda _, results=results: results, item)
             results.explain()
             after = answer(case.decide, lambda _, results=results: results, item)
-            if before != "error":
-                assert after is before, item
+            assert after == before, item
             assert_right(case, after, item)
         assert case.too_early == [], "a check ran before what it relies on had passed"
 
@@ -85,6 +84,10 @@ class TestSelfTuning:
             tuned.order, tuned._rate = tuple(order), rate
             if (before := in_plain_python(case, item)) != "error":
                 assert answer(case.decide, tuned, item) is before, item
+            results = tuned(item)
+            before = answer(case.decide, lambda _, results=results: results, item)
+            results.explain()
+            assert answer(case.decide, lambda _, results=results: results, item) == before, item
         assert_never_wrong(case, tuned)
 
     @given(cases())

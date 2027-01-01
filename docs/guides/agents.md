@@ -8,6 +8,8 @@ Written to .agents/skills/anyall/SKILL.md
 Written to .claude/skills/anyall/SKILL.md
 ```
 
+<img class="recording" src="../../assets/recordings/skill.gif" alt="A terminal that runs the command, and then lists the headings in the file that it wrote">
+
 Both files are the same [Agent Skill](https://agentskills.io). Several agents share the first folder, and Claude Code reads the second. Run the command in the main folder of your repository, and commit the files.
 
 They describe the version of anyall that you have, so run the command again after an update. It only replaces files that it wrote itself. If one of them is your own, or a link, nothing is written.

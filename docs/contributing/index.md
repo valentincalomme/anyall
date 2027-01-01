@@ -30,6 +30,7 @@ just check     # runs the linters, type checker and tests
 | `just test-on 3.11` | Runs the tests on another Python version, in an environment of its own |
 | `just explore` | Runs the property tests with thousands of new examples |
 | `just serve-docs` | Shows this site while you work on it |
+| `just record` | Records the terminal for the guides |
 | `just links` | Finds dead links, also on other sites. This runs every week, and not on each pull request |
 | `just ci` | Runs what CI runs, except for the other systems and Python versions |
 
@@ -65,10 +66,21 @@ Users import everything from `anyall` and `anyall.aio`. The other modules start 
 - What an example prints is compared with the page in `tests/test_printed.py`. Measured numbers can differ, because the tests use the fake clock.
 - The text in the [Python reference](../reference/python.md) comes from the docstrings in `src/anyall`. The page itself lists the names, and which of their attributes are internal. Explain every argument under `Args:`, and every attribute in a text below it.
 - The options in [Commands](../reference/commands.md) come from `src/anyall/__main__.py`. To change a text there, change the help of the option.
+- A recording of the terminal is a script in `docs/recordings`. See [Record the terminal](#record-the-terminal).
 - The README is also shown on GitHub and PyPI, which can't include files. It holds a copy of an example, and a test fails when that differs.
 - Say what a feature costs, and when it doesn't help. Numbers come from a script in `benchmarks`.
 
 Tests also fail when a public name, argument, attribute, command or error message isn't documented, when no page shows an example, and when a page isn't in the navigation.
+
+### Record the terminal
+
+[VHS](https://github.com/charmbracelet/vhs) types the commands in `docs/recordings` and records what they really print. The recordings are not in the repository. The `deploy-docs` workflow makes them when the site is published, and makes them again only after a change in the scripts, the code or the tools. If a command doesn't print what its script waits for, nothing is published.
+
+To see them on your computer, run `just docs` and then `just record`, and open `site/index.html`. Without `just record`, the pages show a description instead. The first time, [mise](https://mise.jdx.dev) downloads VHS, ffmpeg and the font, about 70 MB. On macOS and Windows, VHS only finds fonts that are installed on the system, so install [JetBrains Mono](https://www.jetbrains.com/lp/mono/) yourself there.
+
+When a pull request changes a script or the command line, the `record` workflow makes a preview, which you find under "Artifacts" in its run.
+
+To add a recording, copy a script, change its `Output`, and show it in a guide with the same `<img>` as the others, because the build refuses a Markdown image that doesn't exist yet. Describe in `alt` what happens in it, for people who can't see it. Keep text that people copy on the page itself.
 
 ### What gets published
 

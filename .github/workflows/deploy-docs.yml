@@ -58,6 +58,34 @@ jobs:
         run: just docs
         working-directory: released
 
+      # Recording takes about a minute, so it is only done again when the result can differ
+      - name: Look for recordings of the same code
+        id: recordings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/assets/recordings
+          key: recordings-${{ hashFiles('docs/recordings/*', '.config/mise.record.lock', 'src/**') }}
+
+      - name: Record the terminal
+        if: steps.recordings.outputs.cache-hit != 'true'
+        run: just record
+
+      # Version 0.1.0 has no recordings
+      - name: Look for recordings of the last release
+        id: released-recordings
+        if: hashFiles('released/docs/recordings/*') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: released/site/assets/recordings
+          key: released-recordings-${{ hashFiles('released/docs/recordings/*', 'released/.config/mise.record.lock', 'released/src/**') }}
+
+      - name: Record the terminal for the last release
+        if: >-
+          hashFiles('released/docs/recordings/*') != ''
+          && steps.released-recordings.outputs.cache-hit != 'true'
+        run: just record
+        working-directory: released
+
       # The release goes on top of main. So a page that is new on main also has the address
       # that it gets with the next release, with the banner, and links to it already work.
       - name: Put both in one site

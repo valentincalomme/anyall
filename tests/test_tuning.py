@@ -25,17 +25,20 @@ def fake(name: str, cost: float, after: Any = ()) -> Any:
 
 
 def rows(count: int, seed: int = 0, **pass_rates: float) -> list[dict[str, bool]]:
+    """Make items where each check passes at its own rate."""
     rng = random.Random(seed)
     return [{n: rng.random() < rate for n, rate in pass_rates.items()} for _ in range(count)]
 
 
 def feed(tuned: Any, samples: Iterable[Any], decide: Any = all) -> None:
+    """Ask for the answer about each item, and explore at the same moments each time."""
     tuned.random.seed(1)
     for item in samples:
         decide(tuned(item))
 
 
 def answer(decide: Any, some_checks: Any, item: Any) -> Any:
+    """What `all` or `any` makes of the checks, where an error is an answer too."""
     try:
         return decide(some_checks(item))
     except ValueError:
@@ -43,6 +46,7 @@ def answer(decide: Any, some_checks: Any, item: Any) -> Any:
 
 
 def in_use(tuned: Any) -> list[str]:
+    """The names of the checks in the order that is in use."""
     return [part.__name__ for part in tuned.info().profile.best.parts]
 
 
@@ -50,6 +54,7 @@ class TestLearning:
     """The order follows what was measured."""
 
     def test_finds_the_cheaper_order_and_follows_a_change(self) -> None:
+        """Costs can swap after a while, and the order has to follow."""
         slow, picky = fake("slow", 10), fake("picky", 1)
         tuned = tune(all, checks(slow, picky), explore=0.1, minimise="cost")
         feed(tuned, rows(3000, slow=0.95, picky=0.5))
@@ -61,6 +66,8 @@ class TestLearning:
         assert tuned.info().changes == 2
 
     def test_can_minimise_time(self) -> None:
+        """Without a cost, the clock decides."""
+
         def slow(x: int) -> bool:
             time.sleep(0.001)
             return True
@@ -74,11 +81,13 @@ class TestLearning:
         assert "in use: checks(quick, slow)" in str(tuned.info())
 
     def test_works_with_any(self) -> None:
+        """Then the check that mostly passes goes first."""
         tuned = tune(any, checks(fake("a", 10), fake("b", 1)), explore=0.2, minimise="cost")
         feed(tuned, rows(3000, a=0.1, b=0.9), any)
         assert in_use(tuned) == ["b", "a"]
 
     def test_never_runs_a_check_before_the_one_it_relies_on(self) -> None:
+        """`detail` is cheaper, but means nothing if `known` failed."""
         known = fake("known", 10)
         detail = fake("detail", 1, after=known)
         tuned = tune(all, checks(known, detail), explore=0.5, minimise="cost")
@@ -86,6 +95,7 @@ class TestLearning:
         assert in_use(tuned) == ["known", "detail"]
 
     def test_drops_an_order_that_raises_new_errors(self) -> None:
+        """Errors can start later, when other inputs come in."""
         present, positive = fake("present", 5), fake("positive", 1)
         tuned = tune(all, checks(present, positive), explore=0.3, minimise="cost")
         tuned.order = (1, 0)
@@ -100,6 +110,7 @@ class TestAnswers:
     @pytest.mark.parametrize("rate", [0.0, 1.0], ids=["usual", "explored"])
     @pytest.mark.parametrize("decide", [all, any])
     def test_are_those_of_the_written_order(self, decide: Any, rate: float) -> None:
+        """This holds for every combination of results, in four different orders."""
         a, b, c, d = (fake(name, 1) for name in "abcd")
         written = checks(a, some(b, c), d)
         tuned = tune(decide, written)
@@ -115,6 +126,7 @@ class TestAnswers:
                     assert actual is expected, (order, item)
 
     def test_of_an_explored_input_can_be_explained(self) -> None:
+        """Exploring already ran both checks, so nothing runs again."""
         calls: list[Any] = []
 
         def a(x: int) -> bool:
@@ -153,6 +165,7 @@ class TestAnswers:
                 all(results)
 
     def test_can_be_traced_to_the_order_in_use(self) -> None:
+        """The text shows it as you would write it."""
         tuned = tune(all, checks(fake("a", 1), fake("b", 1)))
         tuned.order = (1, 0)
         assert repr(tuned) == "tune(checks(b, a))"
@@ -162,6 +175,7 @@ class TestExploring:
     """Now and then every check runs, to keep the statistics up to date."""
 
     def test_is_off_for_most_inputs(self) -> None:
+        """They stop at the first failure, as the checks would without tuning."""
         calls: list[Any] = []
         tuned = tune(all, checks(lambda x: False, calls.append), explore=0)
         for x in range(100):
@@ -171,6 +185,7 @@ class TestExploring:
 
     @pytest.mark.parametrize("explore", [0.01, 0.05])
     def test_stays_within_its_limit(self, explore: float) -> None:
+        """The limit is about the cost that exploring adds, for checks that differ a lot."""
         calls = {"cheap": 0, "paid": 0}
 
         @check(cost=1)
@@ -196,6 +211,7 @@ class TestStatistics:
     """What was learned does not count forever."""
 
     def test_expire(self, clock: Clock) -> None:
+        """One second before the limit it still counts, and one second after it doesn't."""
         tuned = tune(all, checks(fake("a", 1), fake("b", 1)), ttl=60)
         tuned._rate = 1.0
         all(tuned({"a": True, "b": True}))
@@ -205,6 +221,7 @@ class TestStatistics:
         assert tuned.info().profile.recording.samples == 0
 
     def test_can_be_forgotten(self) -> None:
+        """Useful after a change that makes everything from before wrong."""
         tuned = tune(all, checks(fake("a", 10), fake("b", 1)), explore=0.2, minimise="cost")
         feed(tuned, rows(2000, a=0.9, b=0.5))
         assert in_use(tuned) == ["b", "a"]
@@ -226,5 +243,6 @@ class TestMistakes:
         ],
     )
     def test_are_explained(self, options: Any, message: str) -> None:
+        """The message says which values are possible."""
         with pytest.raises(ValueError, match=message):
             tune(all, checks(lambda x: True), **options)

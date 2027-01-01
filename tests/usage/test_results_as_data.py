@@ -1,7 +1,10 @@
+"""Storing results as data."""
+
 import json
 
 
 def test_results_as_data() -> None:
+    """The data can go to a file or a table, for an analysis later."""
     from anyall import checks, profile
 
     def has_lines(order: dict[str, int]) -> bool:

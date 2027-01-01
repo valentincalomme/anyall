@@ -12,3 +12,7 @@ extend-ignore = [
     "complex-structure",
     "too-many-statements",
 ]
+
+[lint.per-file-ignores]
+# The documentation shows this file as an example of existing code, and the lines that it has
+"shop_before.py" = ["undocumented-public-function", "undocumented-public-module"]

@@ -23,6 +23,7 @@ class TestWrittenOrder:
 
     @given(cases())
     def test_gives_the_answer_of_plain_python(self, case: Case) -> None:
+        """Results are made one at a time here, which must not show."""
         for item in case.items:
             assert answer(case.decide, case.written, item) == in_plain_python(case, item), item
         assert case.too_early == [], "a check ran before what it relies on had passed"
@@ -46,6 +47,7 @@ class TestMeasuredOrder:
 
     @given(cases())
     def test_of_a_profile(self, case: Case) -> None:
+        """On the samples it was made from, it has no new errors either."""
         best = profile(case.decide, case.written, case.samples).best
         assert_never_wrong(case, best)
         for item in case.samples:
@@ -76,6 +78,7 @@ class TestSelfTuning:
     @pytest.mark.parametrize("rate", [0.0, 1.0], ids=["usual", "explored"])
     @given(case=cases(), data=st.data())
     def test_in_any_order(self, rate: float, case: Case, data: st.DataObject) -> None:
+        """The order can be any that it may ever choose, also one that is slow."""
         tuned = tune(case.decide, case.written)
         order = data.draw(st.permutations(range(len(case.parts))))
         for item in case.items:
@@ -86,6 +89,7 @@ class TestSelfTuning:
 
     @given(cases())
     def test_while_it_learns(self, case: Case) -> None:
+        """Exploring, learning and changing the order all happen between two inputs."""
         tuned = tune(case.decide, case.written, window=50, gain=0)
         for item in (case.samples * 100)[:100] + case.items:
             tuned._rate = 1.0

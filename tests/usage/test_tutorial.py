@@ -6,6 +6,7 @@ import pytest
 
 
 def test_tutorial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It runs as one script, in a folder where it can write its files."""
     monkeypatch.chdir(tmp_path)
     # --8<-- [start:orders]
     import random
@@ -136,6 +137,7 @@ def test_tutorial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_tutorial_async() -> None:
+    """The last part is a script of its own, because it starts an event loop."""
     # --8<-- [start:async]
     import asyncio
 

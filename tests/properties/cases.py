@@ -35,12 +35,15 @@ class Case:
 
     @property
     def written(self) -> Checks:
+        """The checks in the order that someone wrote them."""
         return checks(*self.parts, name="written")
 
 
 def make_check(
     name: str, seconds: float, needs: Sequence[str], after: Sequence[Predicate], log: list[str]
 ) -> Predicate:
+    """Make a check that looks up its result, and notes in the log if it ran too early."""
+
     def run(item: Item) -> bool:
         if any(item[need] is not True for need in needs):
             log.append(name)
@@ -55,6 +58,7 @@ def make_check(
 
 @st.composite
 def cases(draw: st.DrawFn) -> Case:
+    """Make up checks, some of them in groups, for `all` or `any`."""
     decide = draw(st.sampled_from([all, any]))
     names = "abcde"[: draw(st.integers(2, 5))]
     log: list[str] = []
@@ -91,12 +95,14 @@ def logic(part: Predicate, item: Item) -> bool | None:
 
 
 def combine(values: list[bool | None], decisive: bool) -> bool | None:
+    """The result of a group from those of its checks, or None if errors leave it open."""
     if decisive in values:
         return decisive
     return None if None in values else not decisive
 
 
 def answer(decide: Callable[..., bool], function: Any, item: Item) -> Answer:
+    """What `all` or `any` makes of the checks, where an error is an answer too."""
     try:
         return decide(function(item))
     except ValueError:
@@ -114,6 +120,7 @@ def in_plain_python(case: Case, item: Item) -> Answer:
 
 
 def assert_right(case: Case, found: Answer, item: Item) -> None:
+    """Fail if this is another answer than the results lead to. An error is not wrong."""
     right = combine([logic(part, item) for part in case.parts], case.decide is any)
     assert found is right or (found == "error" and "error" in item.values()), item
 
@@ -127,6 +134,7 @@ def assert_never_wrong(case: Case, function: Any) -> None:
 
 @st.composite
 def async_cases(draw: st.DrawFn) -> tuple[Case, aio.Checks]:
+    """Make up async checks that run one by one or together."""
     decide = draw(st.sampled_from([all, any]))
     names = "abcd"[: draw(st.integers(2, 4))]
     log: list[str] = []
@@ -154,6 +162,7 @@ def async_cases(draw: st.DrawFn) -> tuple[Case, aio.Checks]:
 def make_async_check(
     name: str, seconds: float, after: Sequence[Predicate], log: list[str]
 ) -> Predicate:
+    """Make a check like `make_check` does, that waits instead of working."""
     needs = [name_of(p) for p in after]
 
     async def run(item: Item) -> bool:

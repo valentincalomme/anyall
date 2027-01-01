@@ -24,6 +24,7 @@ SECRET = "ada@example.com"
 
 @check(cost=1)
 def known(user: dict[str, Any]) -> bool:
+    """Raise an error that repeats personal data, as real checks do."""
     if user["n"] % 50 == 0:
         msg = f"cannot read {user['email']}"
         raise ValueError(msg)
@@ -32,19 +33,23 @@ def known(user: dict[str, Any]) -> bool:
 
 @check(cost=5)
 def active(user: dict[str, Any]) -> bool:
+    """Take some time, and cost the most."""
     time.sleep(0.1)
     return bool(user["n"] % 2)
 
 
 def short(user: dict[str, Any]) -> bool:
+    """Settle only a few inputs."""
     return bool(user["n"] < 150)
 
 
 def region(user: dict[str, Any]) -> tuple[str, ...]:
+    """A property with a value that JSON doesn't have."""
     return ("eu",) if user["n"] % 2 else ("us",)
 
 
 async def waits(user: dict[str, Any]) -> bool:
+    """Stand in for a check that calls a service."""
     return bool(user["n"] % 5)
 
 
@@ -53,6 +58,7 @@ user_checks = checks(active, known, short, name="user_checks")
 
 
 def tuned(minimise: Any) -> Any:
+    """What self-tuning knows after it explored a few inputs."""
     tuning = tune(all, user_checks, minimise=minimise)
     tuning._rate = 1.0
     for user in USERS[1:9]:
@@ -90,6 +96,7 @@ class TestExplanation:
     """The data of an explanation follows the checks."""
 
     def test_nests_what_is_nested(self) -> None:
+        """A group has its own result, and those of its checks below it."""
         nested = checks(some(active, short, name="usable"))({"n": 151, "email": ""}).explain()
         [usable] = nested.dict()["checks"]
         assert usable["status"] == "passed"
@@ -111,6 +118,7 @@ class TestProfile:
     """The numbers of a profile fit together."""
 
     def test_outcomes_add_up_to_the_checks(self) -> None:
+        """Each input is counted once in the outcomes, and once for each check."""
         data = profile(all, user_checks, USERS).dict()
         assert sum(o["inputs"] for o in data["outcomes"]) == data["samples"] == 200
         for i, stats in enumerate(data["checks"]):
@@ -121,10 +129,12 @@ class TestProfile:
             assert stats["runs"] == stats["passed"] + stats["failed"] + stats["raised"]
 
     def test_has_no_rank_for_a_check_that_never_settles_anything(self) -> None:
+        """Infinity is not a number in JSON, so there is none."""
         [only] = profile(all, checks(lambda x: True), [1, 2]).dict()["checks"]
         assert only["rank"] is None
 
     def test_passed_means_the_same_for_all_and_any(self) -> None:
+        """For `any`, a check that passes is the one that settles it. It still passed."""
         [only] = profile(any, checks(active), USERS).dict()["checks"]
         assert (only["passed"], only["failed"]) == (100, 100)
 
@@ -133,6 +143,8 @@ class TestPlan:
     """The data of a plan can be followed step by step."""
 
     def test_shows_splits_and_checks(self) -> None:
+        """Each region has a check that only fails there, so the plan splits on the region."""
+
         def slow_if(wanted: tuple[str, ...]) -> Any:
             def run(user: dict[str, Any]) -> bool:
                 return user["n"] % 10 > 6 if region(user) == wanted else True
@@ -154,6 +166,7 @@ class TestTuning:
     """The data of self-tuning has the units apart."""
 
     def test_keeps_time_and_cost_apart(self) -> None:
+        """A cost in dollars and a time in seconds must never be added up."""
         data = tuned("cost").dict()
         assert data["before"]["cost"] >= 5, "the cost of `active` is missing"
         assert data["before"]["seconds"] == pytest.approx(0.1)
@@ -176,5 +189,6 @@ class TestValues:
         ],
     )
     def test_become_plain(self, value: Any, expected: Any) -> None:
+        """Numbers, text and booleans stay what they are, and the rest becomes text."""
         assert plain(value) == expected
         assert type(plain(value)) is type(expected)

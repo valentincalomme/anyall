@@ -14,12 +14,15 @@ class Clock:
     """Stands in for `perf_counter`, `monotonic` and `sleep`. Code itself takes no time."""
 
     def __init__(self) -> None:
+        """Start at zero, so that a test can compare with plain numbers."""
         self.now = 0.0
 
     def read(self) -> float:
+        """What the clock says now."""
         return self.now
 
     def sleep(self, seconds: float) -> None:
+        """Move the clock forward, without waiting."""
         self.now += seconds
 
     def loop(self) -> asyncio.AbstractEventLoop:

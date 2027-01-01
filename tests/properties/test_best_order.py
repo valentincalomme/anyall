@@ -27,6 +27,7 @@ class Recorded:
 
 @st.composite
 def recordings(draw: st.DrawFn) -> Recorded:
+    """Make up what four checks did, with errors, and with checks that rely on others."""
     needs = draw(st.sampled_from([{}, {2: [0]}, {2: [0], 3: [1]}, {3: [0, 1]}]))
     rows = []
     outcomes = st.sampled_from([UNDECIDED, UNDECIDED, DECIDED, DECIDED, RAISED])
@@ -94,6 +95,7 @@ def every_way(left: frozenset[int]) -> Iterator[Stages]:
 
 @st.composite
 def async_rows(draw: st.DrawFn, needs: Sequence[set[int]]) -> list[Row]:
+    """Make up what async checks did, with errors. A check is skipped if what it needs failed."""
     rows = []
     outcomes = st.sampled_from([True, True, False, False, RuntimeError()])
     for _ in range(draw(st.integers(1, 12))):

@@ -11,19 +11,23 @@ from anyall import check, checks, some
 
 @check
 def is_number(x: object) -> bool:
+    """Stand in for a check that others rely on."""
     return isinstance(x, int)
 
 
 @check(after=is_number)
 def is_positive(x: int) -> bool:
+    """Stand in for a check that fails with an error on text."""
     return x > 0
 
 
 def is_even(x: int) -> bool:
+    """Stand in for a check that is cheap."""
     return x % 2 == 0
 
 
 def is_big(x: int) -> bool:
+    """Stand in for a check that rarely passes."""
     return x > 100
 
 
@@ -31,6 +35,8 @@ number_checks = checks(is_number, is_positive, some(is_even, is_big, name="shape
 
 
 def counted(ran: list[str], name: str, result: bool) -> Callable[[object], bool]:
+    """Make a check that notes in `ran` that it ran."""
+
     def run(_: object) -> bool:
         ran.append(name)
         return result
@@ -44,12 +50,14 @@ class TestAnswers:
 
     @given(st.integers())
     def test_agree_with_plain_expressions(self, x: int) -> None:
+        """Python has the right answer, so that is what it is compared with."""
         plain = [is_number(x), is_positive(x), is_even(x) or is_big(x)]
         assert all(number_checks(x)) is all(plain)
         assert any(number_checks(x)) is any(plain)
         assert list(number_checks(x)) == plain
 
     def test_run_only_what_is_asked_for_and_never_twice(self) -> None:
+        """A check can cost money, so its result is kept for the explanation."""
         ran: list[str] = []
         good, bad, last = (counted(ran, n, n != "bad") for n in ("good", "bad", "last"))
         results = checks(good, bad, last)(None)
@@ -74,6 +82,7 @@ class TestExplanation:
     """An explanation shows what every check returned."""
 
     def test_shows_every_failure_not_only_the_first(self) -> None:
+        """With `all`, you would fix one mistake to run into the next."""
         explanation = number_checks(-3).explain()
         assert explanation.failed == ["is_positive", "is_even", "is_big"]
         assert str(explanation).splitlines() == [
@@ -91,6 +100,7 @@ class TestExplanation:
         assert "skipped  shape" in repr(results)
 
     def test_leaves_out_a_check_if_what_it_relies_on_failed(self) -> None:
+        """Without that, an explanation would be full of errors about the same cause."""
         results = number_checks("text")
         assert next(iter(results)) is False
         explanation = results.explain()
@@ -102,6 +112,8 @@ class TestErrors:
     """An error in a check is raised, and never counted as a pass or a failure."""
 
     def test_are_raised_each_time(self) -> None:
+        """Nobody knows whether the check would have passed, so there is no answer."""
+
         def broken(x: object) -> bool:
             msg = "no connection"
             raise RuntimeError(msg)
@@ -114,6 +126,8 @@ class TestErrors:
             all(results)
 
     def test_do_not_change_an_answer_that_was_known(self) -> None:
+        """The group passed on its first check, so the error in the second one is harmless."""
+
         def broken(_: object) -> bool:
             raise ValueError
 

@@ -42,6 +42,7 @@ class TestCalls:
         ],
     )
     def test_that_are_slow(self, tmp_path: Path, check: str, reason: str) -> None:
+        """These leave the computer, so they take a thousand times longer than other calls."""
         assert guess(tmp_path, check) == Guess(Speed.SLOW, reason)
 
     @pytest.mark.parametrize(
@@ -56,6 +57,7 @@ class TestCalls:
         ],
     )
     def test_that_are_cheap(self, tmp_path: Path, check: str) -> None:
+        """Some of these look like calls to a service, and only read what is there."""
         assert guess(tmp_path, check).speed is Speed.CHEAP
 
     @pytest.mark.parametrize(
@@ -69,6 +71,7 @@ class TestCalls:
         ],
     )
     def test_that_depend_on_the_data(self, tmp_path: Path, check: str, reason: str) -> None:
+        """The reason says what was seen, so that you can judge it yourself."""
         found = guess(tmp_path, check)
         assert (found.speed, found.reason) == (Speed.UNCLEAR, reason)
 

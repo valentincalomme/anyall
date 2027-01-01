@@ -1,3 +1,5 @@
+"""Finding checks in existing code, and moving them without changing what they do."""
+
 import asyncio
 from pathlib import Path
 from typing import Any
@@ -10,24 +12,29 @@ HERE = Path(__file__).parent
 
 
 def test_find_checks(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The page shows what the command prints."""
     monkeypatch.chdir(HERE)
     main(["find", "shop_before.py"])
     assert capsys.readouterr().out == (HERE / "shop_report.txt").read_text(encoding="utf-8")
 
 
 def address_exists(order: dict[str, Any]) -> bool:
+    """Stand in for a service that looks up addresses."""
     return bool(order["postcode"] != 0)
 
 
 def in_stock(order: dict[str, Any]) -> bool:
+    """Stand in for a query in the warehouse."""
     return bool(order["amount"] < 3)
 
 
 def can_ship(order: dict[str, Any]) -> bool:
+    """Decide with plain Python, as before the move."""
     return address_exists(order) and in_stock(order) and bool(order["paid"])
 
 
 def test_move_early_returns_into_checks() -> None:
+    """The new version is compared with the old one on a number of orders."""
     # --8<-- [start:after]
     from anyall import checks
 
@@ -53,6 +60,8 @@ def test_move_early_returns_into_checks() -> None:
 
 
 def test_a_better_order_by_hand() -> None:
+    """Without this package, putting the quick check first already helps."""
+
     # --8<-- [start:by-hand]
     def can_ship_before(order: dict[str, Any]) -> bool:
         return address_exists(order) and bool(order["paid"])  # always calls a service
@@ -66,6 +75,7 @@ def test_a_better_order_by_hand() -> None:
 
 
 def test_do_not_build_a_list_first() -> None:
+    """A list runs every check before `all` sees the first result."""
     from anyall import checks
 
     order = {"postcode": 0, "amount": 1}
@@ -79,6 +89,7 @@ def test_do_not_build_a_list_first() -> None:
 
 
 def test_checks_that_use_await() -> None:
+    """Checks with await move in the same way."""
     from anyall import aio
 
     async def has_account(user: str) -> bool:

@@ -40,6 +40,7 @@ def fake(name: str, milliseconds: float = 0, **details: Any) -> AsyncCheck:
 
 
 def orders(count: int) -> list[Item]:
+    """Make items that mostly fail on c."""
     rng = random.Random(0)
     return [
         {"a": rng.random() < 0.9, "b": rng.random() < 0.9, "c": rng.random() < 0.3}
@@ -51,6 +52,7 @@ class TestRunning:
     """Checks run one by one, or together, until the answer is known."""
 
     def test_one_by_one_stops_at_the_first_failure(self) -> None:
+        """The second check never starts, so its call is saved."""
         both = aio.checks(fake("a"), fake("b"))
         item: Item = {"a": False, "b": True}
         assert asyncio.run(aio.all(both(item))) is False
@@ -58,12 +60,14 @@ class TestRunning:
         assert asyncio.run(aio.any(both({"a": False, "b": True}))) is True
 
     def test_together_cancels_what_is_still_running(self) -> None:
+        """Nobody needs the result of the slow check any more once the quick one failed."""
         both = aio.checks(aio.together(fake("slow", 1000), fake("quick", 1)))
         item: Item = {"slow": True, "quick": False}
         assert asyncio.run(asyncio.wait_for(aio.all(both(item)), 0.5)) is False
         assert item["log"] == ["slow starts", "quick starts", "slow cancelled"]
 
     def test_cancelling_from_outside_leaves_nothing_running(self) -> None:
+        """A web server cancels a request when the visitor leaves. Its calls have to stop too."""
         both = aio.checks(aio.together(fake("a", 1000), fake("b", 1000)))
         item: Item = {"a": True, "b": True}
 
@@ -80,6 +84,7 @@ class TestExplanation:
     """An explanation adds only what is missing."""
 
     def test_runs_only_what_has_no_result(self) -> None:
+        """Checks that already finished keep their result, and errors are shown."""
         three = aio.checks(fake("a"), aio.together(fake("b", 5), fake("c")), lambda item: item["d"])
         item: Item = {"a": True, "b": None, "c": False, "d": True}
 
@@ -107,6 +112,7 @@ class TestErrors:
     """An error matters only if the answer depends on it."""
 
     def test_are_raised_unless_the_answer_is_known(self) -> None:
+        """Before and after an explanation, the same error comes out."""
         both = aio.checks(aio.together(fake("broken", 5), fake("quick")))
         assert asyncio.run(aio.all(both({"broken": None, "quick": False}))) is False
         with pytest.raises(RuntimeError):
@@ -125,6 +131,7 @@ class TestPlan:
     """A plan finds the fastest way within your limits."""
 
     def test_limits_decide_between_waiting_and_calling(self) -> None:
+        """More calls at once save time, and a limit says how many that may be."""
         three = aio.checks(fake("a", 2), fake("b", 2), fake("c", 2))
         fastest = asyncio.run(aio.plan(all, three, orders(100)))
         assert len(fastest.best.stages) == 1
@@ -179,6 +186,7 @@ class TestCompare:
     """Two versions are timed as they run in production."""
 
     def test_measures_both(self) -> None:
+        """One by one takes twice as long as together."""
         a, b = fake("a", 3), fake("b", 3)
         items = [{"a": True, "b": True} for _ in range(20)]
         current, other = aio.checks(a, b), aio.checks(aio.together(a, b))
@@ -187,6 +195,7 @@ class TestCompare:
         assert timed.after == pytest.approx(0.003)
 
     def test_needs_an_input_for_each(self) -> None:
+        """Each input goes to one of the two, so one input leaves the other without any."""
         with pytest.raises(ValueError, match="at least two"):
             asyncio.run(aio.compare(all, aio.checks(), aio.checks(), [1]))
 
@@ -201,29 +210,35 @@ class TestMistakes:
             make(fake("a"))
 
     def test_the_same_check_twice(self) -> None:
+        """It would be the same check with two results."""
         a = fake("a")
         with pytest.raises(ValueError, match="twice"):
             aio.checks(a, a)
 
     def test_together_with_what_it_relies_on(self) -> None:
+        """Together, b would start before a has passed."""
         a = fake("a")
         with pytest.raises(ValueError, match="b must come after a"):
             aio.checks(aio.together(a, fake("b", after=a)))
 
     def test_results_without_all_or_any(self) -> None:
+        """Results are always true by themselves, so `if` would let everything through."""
         with pytest.raises(TypeError, match=r"aio\.all"):
             bool(aio.checks(fake("a"))({"a": True}))
 
     def test_any_with_a_check_that_relies_on_another(self) -> None:
+        """Once a passes, any is done, so b would never run."""
         a = fake("a")
         with pytest.raises(ValueError, match="none can rely"):
             asyncio.run(aio.plan(any, aio.checks(a, fake("b", after=a)), []))
 
     def test_a_plan_with_too_little_to_learn_from(self) -> None:
+        """Half of the samples are for learning, and the other half for checking."""
         with pytest.raises(ValueError, match="at least two samples"):
             asyncio.run(aio.plan(all, aio.checks(fake("a")), [{"a": True}]))
 
     def test_a_plan_for_more_checks_than_it_can_handle(self) -> None:
+        """The number of ways to run checks together grows too fast to try them all."""
         many = aio.checks(*(fake(name) for name in "abcdefgh"))
         with pytest.raises(ValueError, match="up to 7 checks"):
             asyncio.run(aio.plan(all, many, []))

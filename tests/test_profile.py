@@ -14,6 +14,7 @@ class TestBestOrder:
     """The suggested order is the fastest one that is safe."""
 
     def test_uses_how_results_go_together(self) -> None:
+        """Rates alone suggest c1, but it only fails where c0 already failed."""
         # c1 has a better rate than c2, but only fails where c0 already failed.
         recording = Recording(every(*make_checks(3)))
         for i in range(100):
@@ -28,6 +29,7 @@ class TestBestOrder:
         assert recording.best_order() == (0, 2, 1)
 
     def test_raises_no_new_errors(self) -> None:
+        """The cheaper check raises where the other one stops, so it stays behind it."""
         recording = Recording(every(*make_checks(2)))
         for _ in range(10):
             recording.add([DECIDED, RAISED], [100.0, 1.0])
@@ -52,6 +54,8 @@ class TestBestOrder:
         assert order.index(1) < order.index(3)
 
     def test_gives_the_same_answers(self) -> None:
+        """This is also about a group for any, where the check that passes goes first."""
+
         def slow_never_decides(x: int) -> bool:
             time.sleep(0.001)
             return x < 0
@@ -71,6 +75,7 @@ class TestMeasuring:
     """Every check runs on every input, and gets the time that it took."""
 
     def test_runs_every_check_but_not_past_a_failed_dependency(self) -> None:
+        """A check that needs a number would raise an error on text."""
         seen: list[tuple[str, Any]] = []
 
         @check
@@ -117,6 +122,7 @@ class TestMeasuring:
         assert one.mean == pytest.approx(two.mean, rel=0.2)
 
     def test_counts_the_inputs_with_the_same_results(self) -> None:
+        """The most common outcome comes first."""
         both = checks(lambda x: x > 0, lambda x: x > 7)
         outcomes = profile(all, both, range(10)).outcomes
         assert [(outcome.results, outcome.inputs) for outcome in outcomes] == [
@@ -126,11 +132,13 @@ class TestMeasuring:
         ]
 
     def test_without_inputs_suggests_nothing(self) -> None:
+        """There is nothing to divide by then."""
         result = profile(all, checks(*make_checks(2)), [])
         assert result.saving == 0
         assert "the current one" in str(result)
 
     def test_refuses_anything_but_all_and_any(self) -> None:
+        """Another function would silently be treated as one of them."""
         with pytest.raises(TypeError, match="builtin all or any"):
             # The type checker already refuses this mistake, but not everyone uses one.
             # ty: ignore[invalid-argument-type]
@@ -141,6 +149,7 @@ class TestCompare:
     """Two versions are timed as they run in production."""
 
     def test_gives_each_input_to_one_version(self) -> None:
+        """The second version can't profit from what the first one loaded."""
         seen: list[tuple[str, int]] = []
 
         def slow(x: int) -> bool:
@@ -159,6 +168,7 @@ class TestCompare:
         assert "100% less time" in str(result)
 
     def test_needs_an_input_for_each(self) -> None:
+        """One input would leave the second version without a time."""
         with pytest.raises(ValueError, match="at least two"):
             compare(all, checks(), checks(), [1])
 
@@ -167,6 +177,7 @@ class TestRelations:
     """A profile shows how the result of one check predicts another."""
 
     def test_show_what_follows_from_a_result(self) -> None:
+        """Both checks fail on the same inputs, so after one you know the other."""
         recording = Recording(every(*make_checks(2)))
         for i in range(100):
             fails = DECIDED if i < 40 else UNDECIDED
@@ -178,6 +189,7 @@ class TestRelations:
         assert len(recording.relations(min_inputs=50)) == 2
 
     def test_are_empty_for_independent_checks(self) -> None:
+        """Every combination is as common as expected, so there is nothing to tell."""
         recording = Recording(every(*make_checks(2)))
         for i in range(400):
             recording.add(
@@ -186,6 +198,7 @@ class TestRelations:
         assert recording.relations() == []
 
     def test_are_part_of_a_profile(self) -> None:
+        """The report shows them, and so does the attribute."""
         both = checks(lambda x: x < 50, lambda x: x < 51)
         [first, *_] = profile(all, both, range(100)).relations
         assert first.rate == 1
@@ -195,6 +208,8 @@ class TestReport:
     """A profile warns about what needs attention."""
 
     def test_mentions_errors(self) -> None:
+        """Errors are easy to miss, because the profile goes on after them."""
+
         def broken(x: int) -> bool:
             raise RuntimeError
 

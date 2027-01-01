@@ -13,6 +13,7 @@ from anyall._find import Finding, Verdict, find
 
 
 def scan(folder: Path, code: str, *slow: str) -> list[Finding]:
+    """Find the checks in this code. Nothing may be unreadable."""
     file = folder / "code.py"
     file.write_text(textwrap.dedent(code), encoding="utf-8")
     found = find([file], slow)
@@ -21,6 +22,7 @@ def scan(folder: Path, code: str, *slow: str) -> list[Finding]:
 
 
 def scan_one(folder: Path, code: str, *slow: str) -> Finding:
+    """Find the checks in this code, where there should be one place with checks."""
     (finding,) = scan(folder, code, *slow)
     return finding
 
@@ -40,6 +42,7 @@ class TestShapes:
         ],
     )
     def test_are_found(self, tmp_path: Path, code: str) -> None:
+        """Each of these has two checks, whatever holds them together."""
         assert len(scan_one(tmp_path, code).parts) == 2
 
     @pytest.mark.parametrize(
@@ -55,9 +58,11 @@ class TestShapes:
         ],
     )
     def test_are_not_found(self, tmp_path: Path, code: str) -> None:
+        """Here, another order would change the meaning, or there is nothing to order."""
         assert scan(tmp_path, code) == []
 
     def test_early_returns_with_what_they_need(self, tmp_path: Path) -> None:
+        """What a check needs moves with it, such as the query before `if not stock`."""
         finding = scan_one(
             tmp_path,
             """
@@ -80,6 +85,7 @@ class TestShapes:
         assert "has 2 inputs to combine: db, order" in [note.text for note in finding.notes]
 
     def test_filters_in_a_loop(self, tmp_path: Path) -> None:
+        """A filter that skips an item is a check too."""
         finding = scan_one(
             tmp_path,
             """
@@ -151,14 +157,17 @@ class TestVerdicts:
     def test_follow_from_the_order_and_the_speed(
         self, tmp_path: Path, condition: str, verdict: Verdict
     ) -> None:
+        """Only a slow check before a quicker one is worth a look."""
         code = f"import requests\nif {condition}:\n    pass\n"
         assert scan_one(tmp_path, code).verdict is verdict
 
     def test_stay_open_for_a_list_from_elsewhere(self, tmp_path: Path) -> None:
+        """What is in the list is only known when the program runs."""
         finding = scan_one(tmp_path, "def f(x, rules):\n    return all(rule(x) for rule in rules)")
         assert finding.verdict is Verdict.UNCLEAR
 
     def test_leave_checks_that_need_the_loaded_row(self, tmp_path: Path) -> None:
+        """Nothing can be checked about a row before it is loaded."""
         finding = scan_one(
             tmp_path,
             """
@@ -199,6 +208,7 @@ class TestVerdicts:
         assert finding.verdict is (Verdict.LEAVE if edits else Verdict.LOOK)
 
     def test_take_await_for_slow(self, tmp_path: Path) -> None:
+        """Whoever writes await waits for something, such as a network."""
         code = "async def f(x):\n    if await allowed(x) and x.active:\n        pass"
         finding = scan_one(tmp_path, code)
         assert finding.verdict is Verdict.LOOK
@@ -219,6 +229,7 @@ class TestSpeed:
     """Whether a check is slow is a guess from what it calls."""
 
     def test_looks_inside_functions_in_other_files(self, tmp_path: Path) -> None:
+        """The reason names the file and the line, so that you can verify it."""
         package = tmp_path / "shop"
         package.mkdir()
         (package / "__init__.py").touch()
@@ -234,6 +245,7 @@ class TestSpeed:
         assert finding.parts[0].guess.reason == "network, httpx.get, in load (stock.py:6)"
 
     def test_follows_methods_recursion_and_caches(self, tmp_path: Path) -> None:
+        """A method can call itself, and a cache is only slow the first time."""
         findings = scan(
             tmp_path,
             """
@@ -262,6 +274,7 @@ class TestSpeed:
         assert verdicts["top of the file"] is Verdict.UNCLEAR
 
     def test_takes_your_word_for_a_slow_function(self, tmp_path: Path) -> None:
+        """You know things about your code that can't be seen in it."""
         code = "if in_stock(order) and order.paid: pass"
         assert scan_one(tmp_path, code).verdict is Verdict.UNCLEAR
         assert scan_one(tmp_path, code, "in_stock").verdict is Verdict.LOOK
@@ -273,6 +286,7 @@ class TestCommand:
     def test_hides_what_is_not_worth_a_look(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The report is short, and says which options show the rest."""
         (tmp_path / "broken.py").write_text("def (")
         hidden = tmp_path / ".venv"
         hidden.mkdir()
@@ -291,6 +305,7 @@ class TestCommand:
         assert "show with" not in output
 
     def test_prints_json(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Everything is in there, for programs that read it."""
         (tmp_path / "broken.py").write_text("def (")
         (tmp_path / "test_code.py").write_text(
             "async def f(x):\n    return bool(await a(x) and x.b)\n\n"
@@ -319,12 +334,14 @@ class TestCommand:
         assert data["unread"][0]["path"] == str(tmp_path / "broken.py")
 
     def test_refuses_a_path_that_does_not_exist(self, tmp_path: Path) -> None:
+        """A typing mistake should not look like code without checks."""
         with pytest.raises(SystemExit):
             main(["find", str(tmp_path / "missing")])
 
     def test_shows_what_needs_care(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The notes say what to look at before you move a check."""
         (tmp_path / "code.py").write_text("if db.get(x) and is_paid(y): pass", encoding="utf-8")
         main(["find", str(tmp_path)])
         output = capsys.readouterr().out

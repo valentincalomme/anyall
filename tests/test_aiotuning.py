@@ -20,10 +20,13 @@ class Service:
     """Something that checks wait for. Above its capacity, everything takes longer."""
 
     def __init__(self, capacity: float = float("inf")) -> None:
+        """Start with nothing running."""
         self.capacity = capacity
         self.running = self.most = 0
 
     def check(self, name: str, seconds: float = 0.01, **details: Any) -> Any:
+        """Make a check that waits for this service, and notes in the item that it ran."""
+
         async def run(item: Item) -> bool:
             item.setdefault("ran", []).append(name)
             self.running += 1
@@ -42,11 +45,13 @@ class Service:
 
 
 def rows(count: int, **pass_rates: float) -> list[Item]:
+    """Make items where each check passes at its own rate."""
     rng = random.Random(0)
     return [{n: rng.random() < rate for n, rate in pass_rates.items()} for _ in range(count)]
 
 
 async def feed(tuned: Any, items: Sequence[Item], clients: int = 1, decide: Any = aio.all) -> None:
+    """Ask for the answer about each item, with a number of clients at the same time."""
     tuned.random.seed(1)
     queue = iter(items)
 
@@ -58,6 +63,7 @@ async def feed(tuned: Any, items: Sequence[Item], clients: int = 1, decide: Any 
 
 
 def in_use(tuned: Any) -> list[list[str]]:
+    """The names of the checks in the way that is in use, for each stage."""
     return [[c.__name__ for c in stage] for stage in tuned.info().best.stages]
 
 
@@ -65,6 +71,7 @@ class TestLearning:
     """The way to run the checks follows what was measured."""
 
     def test_learns_to_run_checks_together(self) -> None:
+        """With three checks that nearly always pass, waiting for each is a waste."""
         service = Service()
         three = aio.checks(*(service.check(name) for name in "abc"))
         tuned = aio.tune(all, three, parallel=3, explore=0.2)
@@ -76,6 +83,7 @@ class TestLearning:
         assert "in use: aio.checks(aio.together(a, b, c))" in str(info)
 
     def test_only_changes_the_order_if_nothing_was_written_together(self) -> None:
+        """More calls at once could be too much for a service, so that stays your choice."""
         service = Service()
         tuned = aio.tune(all, aio.checks(service.check("slow", 0.05), service.check("picky")))
         asyncio.run(feed(tuned, rows(8000, slow=0.9, picky=0.5)))
@@ -83,6 +91,7 @@ class TestLearning:
         assert service.most == 1
 
     def test_rejects_a_way_that_only_looks_faster(self) -> None:
+        """A prediction can't know that the service gets slower with more calls, but a trial can."""
         service = Service(capacity=4)
         three = aio.checks(*(service.check(name) for name in "abc"))
         tuned = aio.tune(all, three, parallel=3, explore=0.2)
@@ -91,6 +100,7 @@ class TestLearning:
         assert in_use(tuned) == [["a"], ["b"], ["c"]]
 
     def test_waits_more_when_the_service_gets_busy(self) -> None:
+        """A way that was good can become bad, without any change in the code."""
         service = Service()
         three = aio.checks(*(service.check(name) for name in "abc"))
         tuned = aio.tune(all, three, parallel=3, explore=0.2)
@@ -103,6 +113,7 @@ class TestLearning:
         assert tuned.info().after.seconds < 0.045, "it is about as slow as all together"
 
     def test_works_with_any(self) -> None:
+        """Then the check that mostly passes goes first. Asking for all is a mistake."""
         service = Service()
         tuned = aio.tune(any, aio.checks(service.check("a"), service.check("b")), explore=0.2)
         asyncio.run(feed(tuned, rows(3000, a=0.1, b=0.9), decide=aio.any))
@@ -123,6 +134,7 @@ class TestLimits:
     """You decide what it may spend."""
 
     def test_hold_for_the_number_of_calls(self) -> None:
+        """Two calls per input is the limit here, and all together would be three."""
         service = Service()
         three = aio.checks(aio.together(*(service.check(name) for name in "abc")))
         tuned = aio.tune(all, three, calls=2, explore=0.2)
@@ -130,6 +142,7 @@ class TestLimits:
         assert tuned.info().after.calls <= 2, "it makes more calls than allowed"
 
     def test_can_be_about_cost(self) -> None:
+        """The free check is slower, and still goes first."""
         service = Service()
         paid, free = service.check("paid", cost=5), service.check("free", 0.05, cost=0.1)
         tuned = aio.tune(all, aio.checks(aio.together(paid, free)), minimise="cost", explore=0.2)
@@ -138,6 +151,7 @@ class TestLimits:
 
     @pytest.mark.parametrize("explore", [0.02, 0.05])
     def test_hold_for_exploring(self, explore: float) -> None:
+        """The limit is about the time that exploring adds, whatever the checks take."""
         service = Service()
         two = aio.checks(service.check("quick", 0.001), service.check("slow", 0.1))
         tuned = aio.tune(all, two, explore=explore)
@@ -163,6 +177,7 @@ class TestAnswers:
     @pytest.mark.parametrize("rate", [0.0, 1.0], ids=["usual", "explored"])
     @pytest.mark.parametrize("decide", [all, any])
     def test_are_those_of_the_written_way(self, decide: Any, rate: float) -> None:
+        """This holds for every combination of results, in four different ways."""
         service = Service()
         a, b, c = starmap(service.check, zip("abc", (3, 1, 2), strict=True))
         written = aio.checks(a, b, c)
@@ -191,6 +206,7 @@ class TestAnswers:
         asyncio.run(main())
 
     def test_of_an_explored_input_can_be_explained(self) -> None:
+        """Exploring runs the checks in a random order, and the explanation has the written one."""
         service = Service()
         a, b = service.check("a"), service.check("b")
         detail = service.check("detail", after=a)
@@ -214,6 +230,7 @@ class TestStatistics:
     """Only what is recent and complete counts."""
 
     def test_leave_out_a_cancelled_input(self, clock: Clock) -> None:
+        """It stopped early, so its time would make this way look faster than it is."""
         tuned = aio.tune(all, aio.checks(Service().check("a", 100)), explore=0)
 
         async def main() -> None:
@@ -224,6 +241,7 @@ class TestStatistics:
         assert tuned.info().after.measured is None
 
     def test_expire_and_can_be_reset(self, clock: Clock) -> None:
+        """One second before the limit it still counts, and one second after it doesn't."""
         tuned = aio.tune(all, aio.checks(Service().check("a", 0)), ttl=60)
         tuned._rate = 1.0
         asyncio.run(aio.all(tuned({"a": True})))
@@ -235,6 +253,7 @@ class TestStatistics:
         assert tuned.info().inputs == 0
 
     def test_can_be_stored(self) -> None:
+        """The data has the names of the checks, for each stage."""
         service = Service()
         tuned = aio.tune(all, aio.checks(service.check("a"), service.check("b")))
         found = tuned.info().dict()
@@ -285,5 +304,6 @@ class TestMistakes:
         ],
     )
     def test_are_explained(self, options: Any, message: str) -> None:
+        """The message says which values are possible."""
         with pytest.raises(ValueError, match=message):
             aio.tune(all, aio.checks(lambda x: True), **options)

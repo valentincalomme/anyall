@@ -33,9 +33,11 @@ class TestPythonVersions:
     oldest, newest = supported[0], supported[-1]
 
     def test_installers_accept_them(self) -> None:
+        """Otherwise pip installs it on a Python version that nobody tested."""
         assert PROJECT["requires-python"] == f">={self.oldest}"
 
     def test_the_justfile_has_them(self) -> None:
+        """The recipes name the oldest and newest version, and the one after that."""
         text = read("justfile")
         named = dict(re.findall(r'^(\w+) := "(3\.\d+)"', text, flags=re.MULTILINE))
         minor = int(self.newest.removeprefix("3."))
@@ -48,6 +50,7 @@ class TestPythonVersions:
 
     @pytest.mark.parametrize("workflow", ["ci", "full-tests"])
     def test_the_workflows_test_them(self, workflow: str) -> None:
+        """A new version has to be added to both lists."""
         text = read(f".github/workflows/{workflow}.yml")
         listed = re.findall(r'^ +- "(3\.\d+)"$', text, flags=re.MULTILINE)
         assert listed == self.supported

@@ -17,6 +17,8 @@ Item = dict[str, Any]
 
 
 def fake(name: str, cost: float, after: tuple[Predicate, ...] = ()) -> Callable[[Item], bool]:
+    """Make a check with a cost, which notes in the item that it ran."""
+
     def run(item: Item) -> bool:
         item["ran"].append(name)
         if item[name] is None:
@@ -28,6 +30,7 @@ def fake(name: str, cost: float, after: tuple[Predicate, ...] = ()) -> Callable[
 
 
 def run(function: Callable[[Item], Iterable[object]], item: Item) -> tuple[bool | str, list[str]]:
+    """The answer about an item, or its error, with the checks that ran."""
     item = {**item, "ran": []}
     try:
         return all(function(item)), item["ran"]
@@ -36,6 +39,7 @@ def run(function: Callable[[Item], Iterable[object]], item: Item) -> tuple[bool 
 
 
 def nested() -> tuple[Checks, dict[str, float]]:
+    """Make checks with a group and a dependency, and the cost of each."""
     costs = {"a": 5.0, "b": 1.0, "c": 3.0, "d": 2.0, "e": 4.0}
     a = fake("a", costs["a"])
     b, c = fake("b", costs["b"]), fake("c", costs["c"])
@@ -45,6 +49,7 @@ def nested() -> tuple[Checks, dict[str, float]]:
 
 
 def make_items(seed: int, count: int, *, errors: bool = False) -> list[Item]:
+    """Make items where small and large ones fail on other checks."""
     rng = random.Random(seed)
     items = []
     for _ in range(count):
@@ -59,6 +64,7 @@ def make_items(seed: int, count: int, *, errors: bool = False) -> list[Item]:
 
 
 def size(item: Item) -> int:
+    """The property that the checks can be split on."""
     return int(item["size"])
 
 
@@ -78,6 +84,7 @@ class TestAnswers:
     @settings(max_examples=20)
     @given(st.integers(0, 10_000))
     def test_stay_the_same_on_inputs_it_never_saw(self, seed: int) -> None:
+        """Few samples don't show every combination, and the source has to be right as well."""
         group, _ = nested()
         made = plan(
             all, group, make_items(seed, 60), split={"size": size}, minimise="cost", smallest=5
@@ -90,6 +97,7 @@ class TestAnswers:
             assert run(scope["nested"], item)[0] == run(group, item)[0]
 
     def test_stay_the_same_for_any(self) -> None:
+        """For any, a plan looks for a check that passes instead of one that fails."""
         a, b, c = starmap(fake, (("a", 20.0), ("b", 1.0), ("c", 3.0)))
         parts = checks(a, every(b, c), name="either")
         made = plan(any, parts, make_items(0, 200), split={"size": size}, minimise="cost")
@@ -100,12 +108,14 @@ class TestAnswers:
             assert any(made(item)) == any(parts(item)) == any(scope["either"](item))
 
     def test_stay_the_same_if_used_for_the_other_builtin(self) -> None:
+        """A plan for all stops early in another place, and that must not matter for any."""
         group = checks(fake("a", 5.0), fake("b", 1.0), some(fake("c", 1.0), fake("e", 1.0)))
         made = plan(all, group, make_items(0, 200), minimise="cost")
         for item in make_items(9, 200):
             assert any(made(item)) == any(group(item))
 
     def test_have_no_new_errors_on_the_samples(self) -> None:
+        """A cheaper order is no option if it raises an error that was avoided before."""
         group, _ = nested()
         items = make_items(2, 2000, errors=True)
         made = plan(all, group, items, minimise="cost")
@@ -115,6 +125,7 @@ class TestAnswers:
                 assert run(made, item)[0] is before
 
     def test_keep_a_check_that_can_raise_behind_its_guard(self) -> None:
+        """`positive` is cheaper, but fails on what `present` stops."""
         present, positive = fake("present", 5.0), fake("positive", 1.0)
         items: list[Item] = [
             {"present": n % 3 != 0, "positive": n % 2 == 0 if n % 3 else None, "ran": []}
@@ -128,6 +139,7 @@ class TestCost:
     """A plan promises what it will cost."""
 
     def test_is_what_was_promised(self) -> None:
+        """The promise is compared with what 4,000 other items really cost."""
         group, costs = nested()
         items, fresh = make_items(1, 2000), make_items(2, 4000)
         made = plan(all, group, items, split={"size": size}, minimise="cost")
@@ -137,6 +149,8 @@ class TestCost:
         assert made.saving > 0.2, "the plan saves less than it could"
 
     def test_is_lowest_in_the_order_that_a_profile_finds(self) -> None:
+        """A profile and a plan can both be right only if they agree."""
+
         def slow(x: int) -> bool:
             time.sleep(0.001)
             return x % 10 != 0
@@ -154,12 +168,14 @@ class TestSplits:
     """A property of the input is used only if that pays off."""
 
     def test_on_a_property_that_pays_off(self) -> None:
+        """With a check for each kind, one check is enough for every item."""
         group, items = by_kind()
         made = plan(all, group, items, split={"kind": lambda item: item["kind"]}, minimise="cost")
         assert made.after.cost == 1.0
         assert "if kind ==" in made.source
 
     def test_not_on_a_property_that_says_nothing(self) -> None:
+        """Noise can look useful in a few samples, but not in the other half."""
         group, items = by_kind()
         noise = random.Random(1)
         made = plan(
@@ -177,6 +193,8 @@ class TestSplits:
     def test_only_if_measuring_the_property_saves_time(
         self, seconds: float, pays_off: bool
     ) -> None:
+        """Measuring it takes time too, for every input."""
+
         def kind(item: Item) -> str:
             time.sleep(seconds)
             return str(item["kind"])
@@ -199,6 +217,7 @@ class TestReport:
     """A plan prints what it saves, and the code to copy."""
 
     def test_shows_runs_cost_and_code(self) -> None:
+        """People decide with this report, so it needs the numbers and the code."""
         group, _ = nested()
         report = str(plan(all, group, make_items(1, 200), minimise="cost"))
         assert "less cost, checked on 100 samples" in report
@@ -206,6 +225,7 @@ class TestReport:
         assert "def nested(x):" in report
 
     def test_leaves_out_a_cost_that_nobody_set(self) -> None:
+        """A row with zeros would suggest that the checks are free."""
         report = str(plan(all, checks(lambda x: x > 1, lambda x: x > 2), range(10)))
         assert "\ntime" in report
         assert "\ncost" not in report
@@ -215,6 +235,7 @@ class TestMistakes:
     """What can't be planned is refused, with the reason."""
 
     def test_are_explained(self) -> None:
+        """Each message says what to change."""
         inside = fake("inside", 1)
         outside = fake("outside", 1, after=(inside,))
         with pytest.raises(ValueError, match="inside another group"):

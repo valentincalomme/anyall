@@ -1,4 +1,8 @@
+"""Checks that change their own order."""
+
+
 def test_self_tuning() -> None:
+    """It starts with the order as written, and changes it when it knows enough."""
     known, blocked = {"ada@example.com"}, {"spam"}
 
     def email_is_new(account: dict[str, str]) -> bool:

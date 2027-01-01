@@ -1,9 +1,12 @@
+"""The guide: from checks on an order to a better order for the checks."""
+
 import time
 
 import pytest
 
 
 def test_validate_an_order() -> None:
+    """One story, from the first checks to measuring whether the new order helps."""
     # --8<-- [start:define]
     from anyall import checks
 
@@ -50,6 +53,7 @@ def test_validate_an_order() -> None:
 
 
 def test_dependencies() -> None:
+    """A check that needs another one says so, and then can't be moved before it."""
     # --8<-- [start:after]
     from anyall import check, checks
 

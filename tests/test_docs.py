@@ -17,10 +17,12 @@ SECTION = re.compile(r"# --8<-- \[start:([\w-]+)\]")
 
 
 def includes() -> set[tuple[str, str]]:
+    """Every file or section that a page shows."""
     return {match for text in PAGES.values() for match in INCLUDE.findall(text)}
 
 
 def sections() -> set[tuple[str, str]]:
+    """Every section that is marked in an example."""
     return {
         (path.relative_to(ROOT).as_posix(), name)
         for path in (ROOT / "tests" / "usage").rglob("*.py")
@@ -29,16 +31,19 @@ def sections() -> set[tuple[str, str]]:
 
 
 def test_every_include_exists() -> None:
+    """A page with a wrong name would show nothing in its place."""
     whole_files = {include for include in includes() if not include[1]}
     assert all((ROOT / path).is_file() for path, _ in whole_files)
     assert includes() - whole_files <= sections()
 
 
 def test_every_example_is_shown() -> None:
+    """An example that no page shows is only work to maintain."""
     assert sections() - includes() == set()
 
 
 def test_pages_hold_no_python_of_their_own() -> None:
+    """Code that is written in a page is never run, so it can be wrong."""
     for path, text in PAGES.items():
         for block in re.findall(r"^```python[^\n]*\n(.*?)^```", text, re.MULTILINE | re.DOTALL):
             assert all(INCLUDE.fullmatch(line) for line in block.splitlines()), path
@@ -74,11 +79,13 @@ INTERNAL = {
 
 
 def test_everything_public_is_documented() -> None:
+    """A new name needs an entry, and an entry needs a name that exists."""
     assert set(ENTRIES) == set(PUBLIC)
 
 
 @pytest.mark.parametrize("name", [n for n, v in PUBLIC.items() if inspect.isfunction(v)])
 def test_signatures_are_up_to_date(name: str) -> None:
+    """The reference shows each argument with its default."""
     arguments = [
         f"*{p.name}"
         if p.kind is p.VAR_POSITIONAL
@@ -93,6 +100,7 @@ def test_signatures_are_up_to_date(name: str) -> None:
 
 @pytest.mark.parametrize("name", [n for n, v in PUBLIC.items() if inspect.isclass(v)])
 def test_every_attribute_is_documented(name: str) -> None:
+    """What is not for users is listed here, so leaving something out is a choice."""
     found = {a for a in dir(PUBLIC[name]) if not a.startswith("_")}
     found |= set(getattr(PUBLIC[name], "__dataclass_fields__", {}))
     source = inspect.getsource(PUBLIC[name])
@@ -108,6 +116,7 @@ def test_every_attribute_is_documented(name: str) -> None:
 
 
 def test_experimental_names_are_marked_everywhere() -> None:
+    """The reference and the docstring both warn, because people read one of them."""
     marked = {name for name, text in ENTRIES.items() if text.startswith("\n*[Experimental]")}
     warned = {n for n, v in PUBLIC.items() if "Experimental: " in (inspect.getdoc(v) or "")}
     assert marked == warned
@@ -115,18 +124,21 @@ def test_experimental_names_are_marked_everywhere() -> None:
 
 
 def test_links_between_pages_work() -> None:
+    """A page can move, and the links to it stay behind."""
     for path, text in PAGES.items():
         for target in re.findall(r"\]\((?!https?:|#)([^)#]+)", text):
             assert (path.parent / target).exists(), f"{path}: {target}"
 
 
 def test_every_page_is_in_the_navigation() -> None:
+    """A page that is not in the menu can't be found."""
     config = (ROOT / "zensical.toml").read_text(encoding="utf-8")
     for path in PAGES:
         assert f'"{path.relative_to(DOCS).as_posix()}"' in config, path
 
 
 def test_every_command_option_is_documented() -> None:
+    """A new option of the command line has to be explained."""
     page = (DOCS / "migrate.md").read_text(encoding="utf-8")
     (commands,) = (a.choices for a in make_parser()._actions if isinstance(a.choices, dict))
     for name, command in commands.items():

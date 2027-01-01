@@ -16,6 +16,7 @@ def test_links_also_work_outside_the_repository(name: str) -> None:
 
 
 def test_links_to_files_in_the_repository_work() -> None:
+    """A file can move, and a link from PyPI would then be dead."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     files = re.findall(r"github\.com/valentincalomme/anyall/blob/main/([^)#]+)", text)
     assert files
@@ -23,6 +24,7 @@ def test_links_to_files_in_the_repository_work() -> None:
 
 
 def test_the_example_in_the_readme_works(capsys: pytest.CaptureFixture[str]) -> None:
+    """It is the first thing that people try, with the output that it promises."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     (code,) = re.findall(r"^```python\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
     (output,) = re.findall(r"^```text\n(.*?)^```", text, re.MULTILINE | re.DOTALL)

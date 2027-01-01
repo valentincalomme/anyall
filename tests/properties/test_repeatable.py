@@ -28,6 +28,7 @@ def twice(clock: Clock, measure: Callable[[], T]) -> tuple[T, T]:
 @same_clock
 @given(case=cases())
 def test_a_profile_is_the_same_each_time(clock: Clock, case: Case) -> None:
+    """Measuring runs the checks in a random order, but the same one each time."""
     first, second = twice(clock, lambda: profile(case.decide, case.written, case.samples))
     assert first.json() == second.json()
 
@@ -35,6 +36,7 @@ def test_a_profile_is_the_same_each_time(clock: Clock, case: Case) -> None:
 @same_clock
 @given(case=cases())
 def test_a_plan_is_the_same_each_time(clock: Clock, case: Case) -> None:
+    """Half of the samples are picked at random to learn from, and the same half each time."""
     split = {"size": lambda item: item["size"]}
     first, second = twice(
         clock, lambda: plan(case.decide, case.written, case.samples, split=split, smallest=1)
@@ -46,6 +48,7 @@ def test_a_plan_is_the_same_each_time(clock: Clock, case: Case) -> None:
 @same_clock
 @given(made=async_cases())
 def test_an_async_plan_is_the_same_each_time(clock: Clock, made: tuple[Case, aio.Checks]) -> None:
+    """This also holds for the ways that it tries out."""
     case, written = made
     first, second = twice(
         clock, lambda: asyncio.run(aio.plan(case.decide, written, case.samples, trials=2))

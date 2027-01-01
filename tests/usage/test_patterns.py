@@ -1,3 +1,5 @@
+"""Common patterns, each as a small example of its own."""
+
 import json
 import sqlite3
 from collections.abc import Callable
@@ -7,6 +9,7 @@ import pytest
 
 
 def test_a_message_per_check() -> None:
+    """People need to read what is wrong in their own words."""
     # --8<-- [start:messages]
     from anyall import checks
 
@@ -35,6 +38,7 @@ def test_a_message_per_check() -> None:
 
 
 def test_several_inputs() -> None:
+    """A check takes one input, so several go together in one."""
     # --8<-- [start:inputs]
     from typing import NamedTuple
 
@@ -68,6 +72,7 @@ def test_several_inputs() -> None:
 
 
 def test_one_of_several() -> None:
+    """One of several ways to pass is enough."""
     # --8<-- [start:nested]
     from anyall import checks, some
 
@@ -87,6 +92,7 @@ def test_one_of_several() -> None:
 
 
 def test_checks_with_a_setting() -> None:
+    """A function can make a check for each setting."""
     # --8<-- [start:setting]
     from anyall import checks
 
@@ -106,6 +112,7 @@ def test_checks_with_a_setting() -> None:
 
 
 def test_filter_a_list() -> None:
+    """Checks can filter a list, and count why items were left out."""
     from anyall import checks
 
     def is_long(text: str) -> bool:
@@ -132,6 +139,7 @@ def test_filter_a_list() -> None:
 
 
 def test_show_everything_in_a_test() -> None:
+    """A test with many asserts hides what comes after the first failure."""
     page = {"title": "Home", "status": 200, "links": 3}
 
     # --8<-- [start:assert]
@@ -149,6 +157,7 @@ def test_show_everything_in_a_test() -> None:
 
 
 def test_an_error_counts_as_failed() -> None:
+    """An error can mean no, if you decide that in the check itself."""
     # --8<-- [start:errors]
     from functools import wraps
 
@@ -179,6 +188,7 @@ def test_an_error_counts_as_failed() -> None:
 
 
 def test_share_work() -> None:
+    """Checks that need the same work do it once."""
     # --8<-- [start:shared]
     from functools import cached_property
 
@@ -204,6 +214,7 @@ def test_share_work() -> None:
 
 
 def test_log_a_rejection(caplog: pytest.LogCaptureFixture) -> None:
+    """The log says why something was refused."""
     from anyall import checks
 
     def is_paid(order: dict[str, int]) -> bool:
@@ -224,6 +235,7 @@ def test_log_a_rejection(caplog: pytest.LogCaptureFixture) -> None:
 
 
 def test_keep_the_results_for_later() -> None:
+    """The results of today can answer a question of next month."""
     from anyall import checks
 
     calls = []

@@ -41,6 +41,7 @@ same_directory = settings(suppress_health_check=[HealthCheck.function_scoped_fix
 @same_directory
 @given(statements=st.lists(STATEMENTS, min_size=1, max_size=6), slow=st.sampled_from(["", "a"]))
 def test_reads_any_conditions(tmp_path: Path, statements: list[str], slow: str) -> None:
+    """Whatever the conditions look like, the findings are complete and can be stored."""
     file = tmp_path / "code.py"
     file.write_text("async def is_good(x):\n" + "".join(statements), encoding="utf-8")
     found = find([file], [slow])

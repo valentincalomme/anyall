@@ -1,7 +1,10 @@
+"""Async checks, one by one or together."""
+
 import asyncio
 
 
 def test_fan_out_or_wait() -> None:
+    """Together is faster and makes more calls, and a limit on those decides."""
     # --8<-- [start:define]
     from anyall import aio, check
 

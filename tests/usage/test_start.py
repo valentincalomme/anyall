@@ -1,4 +1,8 @@
+"""The first page that people follow."""
+
+
 def test_getting_started() -> None:
+    """It goes from a few checks to what failed, and to what they cost."""
     # --8<-- [start:define]
     from anyall import checks
 

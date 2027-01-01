@@ -1,7 +1,10 @@
+"""Planning checks that cost money."""
+
 from typing import Any
 
 
 def test_plan_paid_checks() -> None:
+    """The small model goes first, and the length of a message turns out to say nothing."""
     model = [{"polite": n % 2 == 0, "on_topic": n % 5 != 0, "text": "x" * n} for n in range(200)]
     messages: list[dict[str, Any]] = model
 

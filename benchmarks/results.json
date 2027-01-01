@@ -1,0 +1,448 @@
+{
+ "simulated": {
+  "many rejections": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "profiled": 1500,
+   "timed": 6000,
+   "predicted_current_ms": 5.2644,
+   "predicted_best_ms": 3.7847,
+   "current_ms": 5.3737,
+   "best_ms": 3.8476
+  },
+  "overlapping failures": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "profiled": 1500,
+   "timed": 6000,
+   "predicted_current_ms": 3.9324,
+   "predicted_best_ms": 3.9324,
+   "current_ms": 3.9687,
+   "best_ms": 3.9121
+  },
+  "few rejections": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "profiled": 1500,
+   "timed": 6000,
+   "predicted_current_ms": 5.5171,
+   "predicted_best_ms": 5.4398,
+   "current_ms": 5.5664,
+   "best_ms": 5.5159
+  },
+  "any": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "profiled": 1500,
+   "timed": 6000,
+   "predicted_current_ms": 3.4909,
+   "predicted_best_ms": 1.5783,
+   "current_ms": 3.5255,
+   "best_ms": 1.5342
+  }
+ },
+ "web_text": {
+  "all four": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "profiled": 2000,
+   "pages": 2500,
+   "kept": 142,
+   "predicted_current_ms": 15.906,
+   "predicted_suggested_ms": 2.4822,
+   "current_ms": [
+    15.369,
+    14.581,
+    14.707
+   ],
+   "suggested_ms": [
+    3.2128,
+    3.2624,
+    3.2437
+   ],
+   "rejected": {
+    "fineweb_quality": 0.916,
+    "gopher_quality": 0.451,
+    "gopher_repetition": 0.328,
+    "c4_quality": 0.107
+   }
+  },
+  "without fineweb_quality": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "profiled": 2000,
+   "pages": 2500,
+   "kept": 924,
+   "predicted_current_ms": 15.801,
+   "predicted_suggested_ms": 15.801,
+   "current_ms": [
+    14.403,
+    13.949,
+    14.026
+   ],
+   "suggested_ms": [
+    14.134,
+    13.914,
+    13.646
+   ],
+   "rejected": {
+    "gopher_quality": 0.451,
+    "gopher_repetition": 0.328,
+    "c4_quality": 0.107
+   }
+  }
+ },
+ "extracted_pages": {
+  "as in the pipeline": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "order": [
+    "gopher_rep",
+    "gopher_qual",
+    "c4",
+    "fineweb"
+   ],
+   "pages": 5000,
+   "ms_per_page": [
+    15.531,
+    18.935,
+    15.855
+   ],
+   "kept": 2135,
+   "lost": 0,
+   "added": 0,
+   "rejected": {
+    "gopher_rep": 0.2328,
+    "gopher_qual": 0.3243,
+    "c4": 0.092207,
+    "fineweb": 0.092648
+   }
+  },
+  "fastest": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "order": [
+    "fineweb",
+    "gopher_rep",
+    "gopher_qual",
+    "c4"
+   ],
+   "pages": 5000,
+   "ms_per_page": [
+    10.088,
+    10.471,
+    10.656
+   ],
+   "kept": 2067,
+   "lost": 72,
+   "added": 4,
+   "rejected": {
+    "fineweb": 0.3172,
+    "gopher_rep": 0.11277,
+    "gopher_qual": 0.25289,
+    "c4": 0.086611
+   }
+  }
+ },
+ "web_text_plan": {
+  "all four": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 1600,
+   "timed": 1600,
+   "expected_written_ms": 15.095,
+   "expected_best_ms": 2.6023,
+   "expected_plan_ms": 2.5758,
+   "written_ms": 14.545,
+   "best_ms": 3.0464,
+   "plan_ms": 3.0324
+  },
+  "without fineweb_quality": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 1600,
+   "timed": 1600,
+   "expected_written_ms": 15.3,
+   "expected_best_ms": 15.106,
+   "expected_plan_ms": 14.822,
+   "written_ms": 14.155,
+   "best_ms": 14.048,
+   "plan_ms": 14.03
+  }
+ },
+ "simulated_plan": {
+  "written order": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 2000,
+   "timed": 20000,
+   "expected_cost": 1.1193,
+   "cost": 1.1195
+  },
+  "without properties": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 2000,
+   "timed": 20000,
+   "expected_cost": 0.81815,
+   "cost": 0.8245
+  },
+  "with length": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 2000,
+   "timed": 20000,
+   "expected_cost": 0.74155,
+   "cost": 0.7531
+  }
+ },
+ "when_to_split": {
+  "nothing differs": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "splits": false,
+   "best_order_ms": 1.97,
+   "plan_ms": 1.97
+  },
+  "run times differ, the best order does not": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "splits": false,
+   "best_order_ms": 2.42,
+   "plan_ms": 2.43
+  },
+  "run times change the best order, 30% fail": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "splits": false,
+   "best_order_ms": 2.89,
+   "plan_ms": 2.89
+  },
+  "run times change the best order, 70% fail": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "splits": true,
+   "best_order_ms": 1.96,
+   "plan_ms": 1.64
+  },
+  "results change the best order": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "splits": true,
+   "best_order_ms": 1.92,
+   "plan_ms": 1.66
+  },
+  "both change the best order": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "splits": true,
+   "best_order_ms": 2.28,
+   "plan_ms": 1.92
+  }
+ },
+ "postgres": {
+  "5 ms away, 1 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 1000,
+   "timed": 2000,
+   "predicted_only": {
+    "checks": "aio.checks(aio.together(customer_active, no_disputes, within_credit, in_stock))",
+    "written_ms": 20.697,
+    "plan_ms": 8.467
+   },
+   "tried": {
+    "checks": "aio.checks(aio.together(customer_active, no_disputes, within_credit, in_stock))",
+    "written_ms": 21.064,
+    "plan_ms": 8.381
+   }
+  },
+  "5 ms away, 16 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 1000,
+   "timed": 2000,
+   "predicted_only": {
+    "checks": "aio.checks(aio.together(customer_active, no_disputes, within_credit, in_stock))",
+    "written_ms": 27.074,
+    "plan_ms": 19.498
+   },
+   "tried": {
+    "checks": "aio.checks(within_credit, in_stock, aio.together(customer_active, no_disputes))",
+    "written_ms": 26.324,
+    "plan_ms": 18.641
+   }
+  },
+  "0 ms away, 1 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 1000,
+   "timed": 2000,
+   "predicted_only": {
+    "checks": "aio.checks(aio.together(customer_active, no_disputes, within_credit, in_stock))",
+    "written_ms": 2.44,
+    "plan_ms": 2.837
+   },
+   "tried": {
+    "checks": "aio.checks(customer_active, no_disputes, within_credit, in_stock)",
+    "written_ms": 2.357,
+    "plan_ms": 2.349
+   }
+  },
+  "0 ms away, 16 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "planned": 1000,
+   "timed": 2000,
+   "predicted_only": {
+    "checks": "aio.checks(aio.together(customer_active, no_disputes, within_credit, in_stock))",
+    "written_ms": 10.592,
+    "plan_ms": 16.932
+   },
+   "tried": {
+    "checks": "aio.checks(within_credit, in_stock, no_disputes, customer_active)",
+    "written_ms": 10.043,
+    "plan_ms": 9.209
+   }
+  }
+ },
+ "drift": {
+  "200 accounts": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "inputs": 20000,
+   "fixed_us": 15.3,
+   "self_tuning_us": 17.6,
+   "best_us": 15.3,
+   "changed_after": null
+  },
+  "20,000 accounts": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "inputs": 20000,
+   "fixed_us": 381.2,
+   "self_tuning_us": 282.9,
+   "best_us": 273.0,
+   "changed_after": 400
+  },
+  "with an index": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "inputs": 20000,
+   "fixed_us": 11.5,
+   "self_tuning_us": 14.2,
+   "best_us": 11.5,
+   "changed_after": 5000
+  }
+ },
+ "async_drift": {
+  "5 ms away, 1 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "orders": 2000,
+   "written_ms": 21.6,
+   "plan_ms": 8.5,
+   "first_half_ms": 21.7,
+   "second_half_ms": 12.1
+  },
+  "5 ms away, 16 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "orders": 8000,
+   "written_ms": 26.0,
+   "plan_ms": 19.3,
+   "first_half_ms": 21.6,
+   "second_half_ms": 21.6
+  },
+  "0 ms away, 16 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "orders": 8000,
+   "written_ms": 12.8,
+   "plan_ms": 10.9,
+   "first_half_ms": 17.8,
+   "second_half_ms": 13.0
+  },
+  "0 ms away, 1 at a time": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "orders": 4000,
+   "written_ms": 2.9,
+   "plan_ms": 2.7,
+   "first_half_ms": 2.8,
+   "second_half_ms": 2.7
+  }
+ },
+ "shared_words": {
+  "gopher_qual": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "pages": 1000,
+   "not_split_ms": 5.57,
+   "split_ms": 0.3
+  },
+  "gopher_rep": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "pages": 1000,
+   "not_split_ms": 6.46,
+   "split_ms": 1.68
+  },
+  "fineweb": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "pages": 1000,
+   "not_split_ms": 3.71,
+   "split_ms": 3.44
+  },
+  "c4": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "pages": 1000,
+   "not_split_ms": 7.18,
+   "split_ms": 7.21
+  }
+ },
+ "overhead": {
+  "three checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "plain_us": 0.1,
+   "checks_us": 4.0
+  }
+ },
+ "tuning_overhead": {
+  "three checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "fixed_us": 3.8,
+   "usual_us": 5.1,
+   "explored_us": 12.9
+  },
+  "search with 3 checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "search_ms": 0.0
+  },
+  "search with 5 checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "search_ms": 0.2
+  },
+  "search with 7 checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "search_ms": 1.2
+  },
+  "search with 10 checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "search_ms": 0.2
+  },
+  "search with 14 checks": {
+   "measured": "2026-12-28",
+   "environment": "Python 3.13 on Linux, 4 cores",
+   "search_ms": 0.3
+  }
+ }
+}

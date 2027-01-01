@@ -49,7 +49,7 @@ Users import everything from `anyall` and `anyall.aio`. The other modules start 
 | `_find.py`, `_speed.py` | The command that reads your code, and its guesses about speed |
 | `_data.py`, `_report.py` | How results become data, and text |
 
-`benchmarks` has the scripts behind the [results](../guides/results.md). They need `uv sync --group bench`, and some need a database or a download.
+`benchmarks` has the scripts behind the [results](../guides/results.md). They need `uv sync --group bench`, and some need a database or a download. Each script writes what it measured to `benchmarks/results.json`, and every page takes its numbers from that file. So run a script again to update the pages. Then read them, because the sentences around the numbers don't change by themselves.
 
 ## Write tests
 

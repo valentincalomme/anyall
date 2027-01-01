@@ -1,4 +1,11 @@
+---
+render_macros: true
+---
+
 # Fan out or wait
+
+{# The numbers come from benchmarks/results.json, which the scripts next to it write. #}
+{% set database = results.postgres %}
 
 !!! warning "Experimental"
     Everything in `aio` can change in any release. See [Stable and experimental](../stability.md).
@@ -56,10 +63,10 @@ This is the outcome for four queries on a PostgreSQL database, with the time per
 
 | Situation | What the plan chose | Time |
 | --- | --- | --- |
-| 5 ms away, one order at a time | everything together | 21.1 to 8.4 ms |
-| 5 ms away, 16 orders at a time | two one by one, then two together | 26.3 to 18.6 ms |
-| Same machine, 16 orders at a time | one by one, in a better order | 10.0 to 9.2 ms |
-| Same machine, one order at a time | no change | 2.4 ms |
+| 5 ms away, one order at a time | everything together | {{ number(database["5 ms away, 1 at a time"].tried.written_ms, 1) }} to {{ number(database["5 ms away, 1 at a time"].tried.plan_ms, 1) }} ms |
+| 5 ms away, 16 orders at a time | two one by one, then two together | {{ number(database["5 ms away, 16 at a time"].tried.written_ms, 1) }} to {{ number(database["5 ms away, 16 at a time"].tried.plan_ms, 1) }} ms |
+| Same machine, 16 orders at a time | one by one, in a better order | {{ number(database["0 ms away, 16 at a time"].tried.written_ms, 1) }} to {{ number(database["0 ms away, 16 at a time"].tried.plan_ms, 1) }} ms |
+| Same machine, one order at a time | no change | {{ number(database["0 ms away, 1 at a time"].tried.written_ms, 1) }} ms |
 
 - **Together** pays off when most of the time is spent waiting, and the service has room to spare.
 - **One by one** pays off when the service itself is the bottleneck. Extra calls then slow down everyone, including yourself.

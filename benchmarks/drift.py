@@ -13,6 +13,8 @@ import sqlite3
 import sys
 from time import perf_counter
 
+from results import save
+
 from anyall import checks, profile, tune
 
 SAMPLES = 500
@@ -87,6 +89,16 @@ def main():
             print(f"{name:22} {spent / inputs * 1e6:7.1f} µs per input")
         print(f"order first changed after about {settled} inputs")
         print(versions["self-tuning"].info(), end="\n\n")
+        per_input = {name: spent / inputs * 1e6 for name, spent in seconds.items()}
+        save(
+            "drift",
+            phase,
+            inputs=inputs,
+            fixed_us=per_input["fixed order"],
+            self_tuning_us=per_input["self-tuning"],
+            best_us=per_input["always the best order"],
+            changed_after=settled,
+        )
 
 
 if __name__ == "__main__":

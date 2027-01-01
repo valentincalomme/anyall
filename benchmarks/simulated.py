@@ -6,10 +6,11 @@ orders are then both timed, called as in production, on fresh inputs.
     uv run benchmarks/simulated.py [scenario ...]
 """
 
-import json
 import random
 import sys
 from time import sleep
+
+from results import save
 
 from anyall import check, checks, compare, profile
 
@@ -79,7 +80,6 @@ SCENARIOS = {
 
 
 def main():
-    results = []
     for name in sys.argv[1:] or SCENARIOS:
         decide, group, make = SCENARIOS[name]
         rng = random.Random(0)
@@ -89,20 +89,17 @@ def main():
             decide(result.best(x)) for x in fresh[:200]
         ]
         timed = compare(decide, group, result.best, fresh)
-        print(f"--- {name}\n{result}\n", file=sys.stderr)
-        results.append(
-            {
-                "scenario": name,
-                "suggested": repr(result.best),
-                "predicted_saving": result.saving,
-                "measured_saving": timed.saving,
-                "predicted_current_ms": result.before * 1000,
-                "predicted_best_ms": result.after * 1000,
-                "current_ms": timed.before * 1000,
-                "best_ms": timed.after * 1000,
-            }
+        print(f"--- {name}\n{result}\n\n{timed}\n")
+        save(
+            "simulated",
+            name,
+            profiled=PROFILED,
+            timed=FRESH,
+            predicted_current_ms=result.before * 1000,
+            predicted_best_ms=result.after * 1000,
+            current_ms=timed.before * 1000,
+            best_ms=timed.after * 1000,
         )
-    print(json.dumps(results, indent=2))
 
 
 if __name__ == "__main__":

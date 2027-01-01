@@ -41,6 +41,8 @@ These are the choices that shape anyall, with their reasons and their price. If 
 
 *Working choice.* Python's `all` and `any` can't wait, so async checks need `aio.all` and `aio.any`. In a module of their own they don't hide the builtins. The price is that some functions exist twice.
 
+*Decided* that the whole module is experimental in 0.1.0. `some` and `every` don't take async checks yet, and nobody has used the module in real code. A promise is easy to add later, and hard to take back.
+
 ### A check says itself what it relies on
 
 *Working choice.* `after` belongs to the check and not to the group, so every order that anyall looks at respects it. Without it, anyall assumes that a check works on any input, because it can't see that by itself.
@@ -74,6 +76,12 @@ These are the choices that shape anyall, with their reasons and their price. If 
 *Decided.* A part that isn't settled is marked as experimental instead of being removed. [Stable and experimental](../stability.md) has the list and the promise.
 
 It is a *working choice* that using such a part gives no warning when your code runs. The documentation, the docstring and the changelog say it. The price is that someone who reads none of them can be surprised.
+
+*Decided* that `plan` keeps splitting on properties of the input, as an experimental part. It only helped in simulations so far. The price is code and explanation for something without a known use.
+
+### Instructions for agents come with the package
+
+*Decided* that coding agents should get instructions with the package. How is a *working choice*, copied from slimify: a file in the package, so that it describes the version that someone has, and `python -m anyall skill` to copy it to a project. The price is a text that repeats part of the documentation, so `tests/usage/test_agents.py` runs what it shows.
 
 ### No dependencies
 

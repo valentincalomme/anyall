@@ -378,6 +378,8 @@ async def compare(
 ) -> Comparison:
     """Time two versions as they run in production.
 
+    Experimental: this can change in any release.
+
     Each input goes to only one of the two. `clients` is how many inputs are
     handled at the same time, to see what happens when the service is busy.
     """

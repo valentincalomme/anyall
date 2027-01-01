@@ -44,6 +44,12 @@ Most of these are raised as soon as the code that defines the checks runs, so th
 | `minimise must be "time" or "cost"` | There is no other goal |
 | `no check has a cost; set one with @check(cost=...), or use "time"` | Say [what a call costs](plans.md) for at least one check |
 
+## When you write instructions for agents
+
+| Message | What to do |
+| --- | --- |
+| `… was not written by anyall, so nothing was changed` | `python -m anyall skill` found instructions that are your own, or a link to them. Move or remove that file first, or keep it and skip the command |
+
 ## It works, but not as you expected
 
 **The suggested order is hardly faster.** That is common. See [when a new order does not help](profile.md#when-a-new-order-does-not-help).

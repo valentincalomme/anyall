@@ -131,9 +131,10 @@ def test_every_command_is_documented() -> None:
     """The options come from the code, and the page still has to ask for them."""
     page = PAGES[DOCS / "reference" / "commands.md"]
     (commands,) = (a.choices for a in make_parser()._actions if isinstance(a.choices, dict))
-    for name in commands:
+    for name, command in commands.items():
         assert f"\n## {name}\n" in page
-        assert f'{{{{ options("{name}") }}}}' in page
+        has_options = [a.dest for a in command._actions] != ["help"]
+        assert (f'{{{{ options("{name}") }}}}' in page) is has_options, name
 
 
 def error_messages() -> list[str]:

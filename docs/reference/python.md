@@ -1,6 +1,6 @@
-# Reference
+# Python reference
 
-This page describes every public name in `anyall` and `anyall.aio`. For an introduction, see the [tutorial](tutorial.md).
+This page describes every public name in `anyall` and `anyall.aio`. The [commands](commands.md) have their own page. For an introduction, see the [tutorial](../start/tutorial.md).
 
 These words have the same meaning everywhere:
 
@@ -9,7 +9,7 @@ These words have the same meaning everywhere:
 - **`samples`** is a list, or another iterable, of inputs that look like those in production.
 - **Times** are in seconds. **Shares**, such as `saving` and `gain`, are from 0 to 1.
 
-Names marked *Experimental* can change in any release, and the others keep working. [Stable and experimental](stability.md) explains the difference. Attributes that are not on this page are internal and can change without notice.
+Names marked *Experimental* can change in any release, and the others keep working. [Stable and experimental](../stability.md) explains the difference. Attributes that are not on this page are internal and can change without notice.
 
 ## Define checks
 
@@ -64,7 +64,7 @@ A check is skipped if a check that it relies on did not pass. On the outer expla
 
 | Method | Meaning |
 | --- | --- |
-| `dict(messages=False)` | [plain data](data.md), with the text of errors if `messages` is true |
+| `dict(messages=False)` | [plain data](../guides/data.md), with the text of errors if `messages` is true |
 | `json(indent=None, messages=False)` | the same as JSON |
 
 ### `check`
@@ -76,7 +76,7 @@ Adds details to a function. The function itself does not change. Checks that nee
 | Argument | Meaning |
 | --- | --- |
 | `after` | one check, or several, that must have passed before this one may run |
-| `cost` | what one call costs, in any unit, for plans that minimise cost. *[Experimental](stability.md)* |
+| `cost` | what one call costs, in any unit, for plans that minimise cost. *[Experimental](../stability.md)* |
 
 ### `some`
 
@@ -126,7 +126,7 @@ Print it for the report.
 
 | Method | Meaning |
 | --- | --- |
-| `dict()`, `json(indent=None)` | the profile as [data](data.md) |
+| `dict()`, `json(indent=None)` | the profile as [data](../guides/data.md) |
 
 ### `CheckStats`
 
@@ -184,13 +184,13 @@ Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two i
 
 | Method | Meaning |
 | --- | --- |
-| `dict()`, `json(indent=None)` | the comparison as [data](data.md) |
+| `dict()`, `json(indent=None)` | the comparison as [data](../guides/data.md) |
 
 ## Plan
 
 ### `plan`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 `plan(decide, checks, samples, split=None, minimise="time", splits=2, smallest=30, gain=0.05)`
 
@@ -208,7 +208,7 @@ Returns a [`Plan`](#plan_2). Raises `ValueError` with fewer than two samples, or
 
 ### `Plan`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Call it with an input to get [`Results`](#results), like `Checks`. Print it for the report.
 
@@ -223,11 +223,11 @@ Call it with an input to get [`Results`](#results), like `Checks`. Print it for 
 
 | Method | Meaning |
 | --- | --- |
-| `dict()`, `json(indent=None)` | the plan as [data](data.md), with its steps |
+| `dict()`, `json(indent=None)` | the plan as [data](../guides/data.md), with its steps |
 
 ### `Usage`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Means per input.
 
@@ -241,11 +241,11 @@ Means per input.
 
 ### `tune`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 `tune(decide, checks, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
 
-Lets checks measure themselves in use and change their own order. See [Self-tuning](self-tuning.md) for what that costs.
+Lets checks measure themselves in use and change their own order. See [Self-tuning](../guides/self-tuning.md) for what that costs.
 
 | Argument | Meaning |
 | --- | --- |
@@ -259,7 +259,7 @@ Returns [`TunedChecks`](#tunedchecks). Raises `ValueError` if an argument is out
 
 ### `TunedChecks`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Call it with an input to get [`Results`](#results), like `Checks`. Create it once and keep it, because it holds the statistics. It can be used from several threads.
 
@@ -270,7 +270,7 @@ Call it with an input to get [`Results`](#results), like `Checks`. Create it onc
 
 ### `TuningInfo`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Print it for a summary.
 
@@ -288,13 +288,13 @@ Print it for a summary.
 
 | Method | Meaning |
 | --- | --- |
-| `dict()`, `json(indent=None)` | the summary as [data](data.md) |
+| `dict()`, `json(indent=None)` | the summary as [data](../guides/data.md) |
 
 ## Async checks
 
 ### `aio`
 
-The module for async checks: `from anyall import aio`. Do not import its `all` and `any` by name, because they would hide the builtins. See [Fan out or wait](async.md).
+The module for async checks: `from anyall import aio`. Do not import its `all` and `any` by name, because they would hide the builtins. See [Fan out or wait](../guides/async.md).
 
 ### `aio.checks`
 
@@ -339,7 +339,7 @@ Like `any`. Stops at the first check that passes and cancels those still running
 
 ### `aio.plan`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 `await aio.plan(decide, checks, samples, calls=None, cost=None, parallel=None, clients=1, trials=5, gain=0.05)`
 
@@ -358,7 +358,7 @@ Returns an [`aio.Plan`](#aioplan_1). Raises `ValueError` with fewer than two sam
 
 ### `aio.Plan`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Print it for the report.
 
@@ -374,11 +374,11 @@ Print it for the report.
 
 | Method | Meaning |
 | --- | --- |
-| `dict()`, `json(indent=None)` | the plan as [data](data.md) |
+| `dict()`, `json(indent=None)` | the plan as [data](../guides/data.md) |
 
 ### `aio.Option`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 One way to run the checks, with means per input.
 
@@ -393,11 +393,11 @@ One way to run the checks, with means per input.
 
 ### `aio.tune`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 `aio.tune(decide, checks, calls=None, parallel=None, explore=0.02, window=200, ttl=None, gain=0.05, minimise="time")`
 
-Lets async checks measure themselves in use, and change their order and which ones run together. See [Self-tuning](self-tuning.md#async-checks) for how it decides and what it costs. `decide` is the builtin `all` or `any`.
+Lets async checks measure themselves in use, and change their order and which ones run together. See [Self-tuning](../guides/self-tuning.md#async-checks) for how it decides and what it costs. `decide` is the builtin `all` or `any`.
 
 | Argument | Meaning |
 | --- | --- |
@@ -413,7 +413,7 @@ Returns [`aio.TunedChecks`](#aiotunedchecks). Raises `ValueError` if an argument
 
 ### `aio.TunedChecks`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Call it with an input to get [`aio.Results`](#aioresults), like `aio.Checks`. Create it once and keep it, because it holds the statistics. Use it from one event loop.
 
@@ -424,7 +424,7 @@ Call it with an input to get [`aio.Results`](#aioresults), like `aio.Checks`. Cr
 
 ### `aio.TuningInfo`
 
-*[Experimental](stability.md).*
+*[Experimental](../stability.md).*
 
 Print it for a summary.
 
@@ -445,19 +445,13 @@ Print it for a summary.
 
 | Method | Meaning |
 | --- | --- |
-| `dict()`, `json(indent=None)` | the summary as [data](data.md) |
+| `dict()`, `json(indent=None)` | the summary as [data](../guides/data.md) |
 
 ### `aio.compare`
 
 `await aio.compare(decide, current, other, samples, clients=1)`
 
 Times two `aio.Checks` or `aio.TunedChecks`, with `clients` inputs at a time. Returns a [`Comparison`](#comparison). Raises `ValueError` with fewer than two inputs. A check that raises an error is timed like any other.
-
-## Command line
-
-*[Experimental](stability.md).*
-
-`python -m anyall find PATH...` lists conditions in your code where the order may matter. It reads the code and never runs it. The options are explained in [Move to checks](migrate.md#find-conditions-to-look-at).
 
 ## Logging
 

@@ -1,0 +1,71 @@
+# How to help
+
+This part of the documentation is for people who want to change anyall. You don't need it to use anyall.
+
+## Report a problem or suggest something
+
+[Open an issue](https://github.com/valentincalomme/anyall/issues/new). For a problem, add a few lines of code that show it, what you expected, and the version of anyall. Have you used anyall in real code? Then say what it gained, also if that was nothing. That decides which [experimental parts](../stability.md) become stable.
+
+For something that puts people at risk, follow the [security policy](https://github.com/valentincalomme/anyall/security/policy) instead.
+
+## Set up the project
+
+You need [uv](https://docs.astral.sh/uv/) and [just](https://just.systems). [mise](https://mise.jdx.dev/getting-started.html) installs both, with the versions that CI uses:
+
+```bash
+mise trust && mise install
+just install   # sets up .venv and the git hooks
+just check     # runs the linters, type checker and tests
+```
+
+`just` lists all commands. CI and the git hooks call the same ones. These are the ones you need most:
+
+| Command | What it does |
+| --- | --- |
+| `just check` | Runs the linters, type checker and tests |
+| `just fix` | Fixes what the linters can fix, and formats the files |
+| `just test -k plan` | Runs some of the tests |
+| `just test-on 3.11` | Runs the tests on another Python version, in an environment of its own |
+| `just explore` | Runs the property tests with thousands of new examples |
+| `just serve-docs` | Shows this site while you work on it |
+| `just links` | Finds dead links, also on other sites. This runs every week, and not on each pull request |
+| `just ci` | Runs what CI runs, except for the other systems and Python versions |
+
+## Find your way
+
+Users import everything from `anyall` and `anyall.aio`. The other modules start with an underscore, so they can change at any time:
+
+| Place | What is there |
+| --- | --- |
+| `_checks.py` | `check`, `some` and `every`. Together with `_results.py`, this is what runs in production, so it has to stay fast |
+| `_results.py` | `checks`, the results for one input, and the explanation |
+| `_formula.py` | The checks and groups as a formula, for everything that has to reason about them |
+| `_profile.py` | Records every check on every sample, and finds the best order |
+| `_plan.py`, `_tree.py` | Finds a plan, and writes it as Python |
+| `_tuning.py` | Self-tuning |
+| `_aio.py`, `_aioplan.py`, `_aiotuning.py` | The same for async checks |
+| `_find.py`, `_speed.py` | The command that reads your code, and its guesses about speed |
+| `_data.py`, `_report.py` | How results become data, and text |
+
+`benchmarks` has the scripts behind the [results](../guides/results.md). They need `uv sync --group bench`, and some need a database or a download.
+
+## Write tests
+
+- Name a test after what anyall should do, so that a failure explains itself.
+- Every test runs on the fake clock of `tests/clock.py`. `time.sleep` and `asyncio.sleep` move it forward at once, so a test about slow checks is still fast, and gives the same result on a busy machine.
+- Another order must never give another answer. If you change how an order is chosen, `tests/test_same_answer.py` tries it on random checks and inputs.
+- A bug gets a test that fails because of it, before the fix.
+
+## Write documentation
+
+- Examples come from `tests/usage`, so that they always work. Add a new one there between `[start:name]` and `[end:name]`, and include it in the page. A page has no Python code of its own.
+- What an example prints is compared with the page in `tests/test_printed.py`. Measured numbers can differ, because the tests use the fake clock.
+- The options in [Commands](../reference/commands.md) come from `src/anyall/__main__.py`. To change a text there, change the help of the option.
+- The README is also shown on GitHub and PyPI, which can't include files. It holds a copy of an example, and a test fails when that differs.
+- Say what a feature costs, and when it doesn't help. Numbers come from a script in `benchmarks`.
+
+Tests also fail when a public name, argument, attribute, command or error message isn't documented, when no page shows an example, and when a page isn't in the navigation.
+
+## Open a pull request
+
+[Commits and pull requests](pull-requests.md) has the format for titles, commits and the changelog. Read the [design decisions](decisions.md) first if you change how anyall behaves.

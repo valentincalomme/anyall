@@ -133,7 +133,7 @@ A separate test measured this sharing on 1,000 of the extracted pages, with and 
 
 The two Gopher filters gain the most. The C4 filter doesn't split the page into words, and the FineWeb filter only does so for pages that pass its first tests. The C4 filter also edits the text, so a filter after it can't reuse the words split before it.
 
-When checks share work, trust [`compare`](reference.md#compare) over the prediction.
+When checks share work, trust [`compare`](../reference/python.md#compare) over the prediction.
 
 ## What the iterable costs
 

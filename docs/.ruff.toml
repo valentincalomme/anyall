@@ -1,0 +1,6 @@
+# Added to the settings for all code
+extend = "../.config/ruff.toml"
+
+[lint.per-file-ignores]
+# Not part of a package. Argparse has no public way to ask what is in a parser.
+"commands.py" = ["implicit-namespace-package", "import-private-name", "private-member-access"]

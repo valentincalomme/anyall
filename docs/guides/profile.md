@@ -12,7 +12,7 @@ Run every check on a list of sample inputs, and print the report:
 --8<-- "tests/usage/test_orders.py:profile"
 ```
 
-[Step 5 of the tutorial](tutorial.md#5-measure) explains how to read it.
+[Step 5 of the tutorial](../start/tutorial.md#5-measure) explains how to read it.
 
 ## Choose the sample
 

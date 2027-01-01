@@ -11,7 +11,7 @@ from threading import Lock
 from time import monotonic, perf_counter
 from typing import Any, ClassVar, Literal
 
-from anyall._checks import cost_of
+from anyall._checks import cost_of, passes
 from anyall._data import Data
 from anyall._formula import Node
 from anyall._plan import Usage
@@ -149,31 +149,29 @@ class TunedResults(Results):
         return super()._settle_next()
 
     def _run(self, i: int) -> None:
-        try:
-            super()._run(i)
-        except Exception as error:
+        position = len(self._values)
+        super()._run(i)
+        if i in self._errors and len(self._values) > position:
             # The written order may have stopped at an earlier check, and so never
             # have raised this. Run those checks to give the answer it would give.
-            raised = error
-        else:
-            return
-        self._errors[i] = raised
-        if not self._written_order_stops_before(self._formula.top_part[i]):
-            raise raised
+            self._values.insert(position, self._as_written(self._formula.top_part[i], i))
 
-    def _written_order_stops_before(self, failing: Node) -> bool:
+    def _as_written(self, failing: Node, i: int) -> bool | Exception:
+        """What the written order gives, if check i in this part raised an error."""
         decisive = self._tuned.decisive
         for part in self._formula.root.parts:
             if part is failing:
-                return False
+                break
             while part.value(self._known) is None:
-                ready = [i for i in part.open_checks(self._known) if self._can_run(i)]
+                if error := next((self._errors[j] for j in part.checks if j in self._errors), None):
+                    return error
+                ready = [j for j in part.open_checks(self._known) if self._can_run(j)]
                 if not ready:
-                    return False
+                    break  # it relies on the check that raised the error
                 super()._run(ready[0])
             if part.value(self._known) is decisive:
-                return True
-        return False
+                return decisive
+        return self._errors[i]
 
     def _explore_all(self) -> None:
         """Run every check, in random order, and hand the observation to the tuner."""
@@ -189,6 +187,8 @@ class TunedResults(Results):
             if results[p] == RAISED:
                 if DECIDED in results[:p]:
                     self._values.append(tuned.decisive)
+                else:
+                    self._values.append(next(iter(self._errors.values())))
                 break
             if results[p] != SKIPPED:
                 self._values.append((results[p] == DECIDED) is tuned.decisive)
@@ -201,7 +201,7 @@ class TunedResults(Results):
             predicate = self._formula.checks[i]
             start = perf_counter()
             try:
-                self._known[i] = bool(predicate(self._item))
+                self._known[i] = passes(predicate, self._item)
             except Exception as error:
                 self._errors[i] = error
             seconds += perf_counter() - start

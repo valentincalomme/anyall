@@ -27,7 +27,7 @@ python -m anyall find src
 
 ## skill
 
-Writes [instructions for coding agents](https://agentskills.io) to `.agents/skills/anyall` and `.claude/skills/anyall` in the current directory. Run it again after an update of anyall. It only replaces files that it wrote itself, and has no options.
+Writes [instructions for coding agents](https://agentskills.io) to `.agents/skills/anyall` and `.claude/skills/anyall` in the current directory. Run it again after an update of anyall. It only replaces files that it wrote itself, and has no options. [Work with coding agents](../guides/agents.md) explains what they say.
 
 ```bash
 python -m anyall skill

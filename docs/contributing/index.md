@@ -2,6 +2,8 @@
 
 This part of the documentation is for people who want to change anyall. You don't need it to use anyall.
 
+Read it in the [documentation of the version in development](https://valentincalomme.github.io/anyall/dev/contributing/), because the one of the last release can be behind `main`.
+
 ## Report a problem or suggest something
 
 [Open an issue](https://github.com/valentincalomme/anyall/issues/new). For a problem, add a few lines of code that show it, what you expected, and the version of anyall. Have you used anyall in real code? Then say what it gained, also if that was nothing. That decides which [experimental parts](../stability.md) become stable.
@@ -66,6 +68,23 @@ Users import everything from `anyall` and `anyall.aio`. The other modules start 
 - Say what a feature costs, and when it doesn't help. Numbers come from a script in `benchmarks`.
 
 Tests also fail when a public name, argument, attribute, command or error message isn't documented, when no page shows an example, and when a page isn't in the navigation.
+
+### What gets published
+
+The site has the documentation of two versions:
+
+| Address | Version |
+| --- | --- |
+| [`/anyall/`](https://valentincalomme.github.io/anyall/) | The last release. Trial versions only count until there is a final one |
+| [`/anyall/dev/`](https://valentincalomme.github.io/anyall/dev/) | `main`, with a banner that says so |
+
+The `deploy-docs` workflow builds both, at each push to `main` and after each release. So a change shows up in `dev` at once, and at the main address when it is released. That also goes for a correction in the text. If one can't wait, release a new version.
+
+A page that is new on `main` already has its later address too, with the same banner. This way, a link to it works before the release. No page of the last release links to it.
+
+Link to the main address, except in texts for contributors, such as `CONTRIBUTING.md`. They work on `main`, so they need `dev`.
+
+To see the banner, run `MIKE_DOCS_VERSION=dev just docs` and open `site/index.html`. The banner is in `.config/theme/main.html`. A pull request that changes the workflow also builds the whole site, which you find under "Artifacts" in its run.
 
 ## Open a pull request
 

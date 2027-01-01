@@ -93,6 +93,10 @@ It is a *working choice* that using such a part gives no warning when your code 
 
 *Working choice.* In tests, `sleep` moves a fake clock forward instead of waiting. A busy machine then can't change the outcome, and the tests take seconds. The price is that they say nothing about real speed. The scripts in `benchmarks` measure that, and are run by hand.
 
+### The documentation describes the last release
+
+*Working choice*, the same as in slimify. People then don't read about features that they can't install yet. The last release has the main address, and `main` is next to it in [`dev`](index.md#what-gets-published). The price is that a correction in the text waits for the next release, and that there is no menu to choose a version.
+
 ### The Python reference is written by hand
 
 *Working choice.* It can then explain what belongs together, in tables. The price is that it repeats names and arguments from the code, so tests compare those and fail when something public is missing.

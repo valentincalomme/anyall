@@ -10,7 +10,7 @@
 [![Slimify](https://img.shields.io/endpoint?url=https%3A%2F%2Fvalentincalomme.github.io%2Fanyall%2Fbadge.json)](https://github.com/valentincalomme/slimify)
 
 [![CI](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/valentincalomme/anyall/actions/workflows/ci.yml)
-[![Test coverage](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvalentincalomme%2Fanyall%2Fmain%2F.config%2Fcoverage.toml&query=%24.report.fail_under&prefix=%E2%89%A5%20&suffix=%25&label=coverage&color=brightgreen)](https://valentincalomme.github.io/anyall/contributing/#write-tests)
+[![Test coverage](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvalentincalomme%2Fanyall%2Fmain%2F.config%2Fcoverage.toml&query=%24.report.fail_under&prefix=%E2%89%A5%20&suffix=%25&label=coverage&color=brightgreen)](https://valentincalomme.github.io/anyall/dev/contributing/#write-tests)
 [![ty](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json)](https://github.com/astral-sh/ty)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -93,9 +93,11 @@ Experimental parts can change in any release. The rest is meant to stay as it is
 
 Every example in it is run by the tests.
 
+This describes the last release. What is new on `main` is in the [documentation of the version in development](https://valentincalomme.github.io/anyall/dev/).
+
 ## Contributing
 
-[How to help](https://valentincalomme.github.io/anyall/contributing/) explains how to report a problem or change something. Report vulnerabilities [in private](https://github.com/valentincalomme/anyall/security/policy).
+[How to help](https://valentincalomme.github.io/anyall/dev/contributing/) explains how to report a problem or change something. Report vulnerabilities [in private](https://github.com/valentincalomme/anyall/security/policy).
 
 ## License
 

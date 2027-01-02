@@ -4,6 +4,13 @@ What changed in each release, for people who use the package. What you can rely 
 
 <!-- towncrier release notes start -->
 
+## 0.1.1 (2027-01-02)
+
+### Changed
+
+- Explain every argument and attribute in the docstrings, so that your editor can show them. `help()` shows the arguments too. ([#25](https://github.com/valentincalomme/anyall/pull/25))
+
+
 ## 0.1.0 (2027-01-01)
 
 The first release with a stable part: code that uses it keeps working. [Stable and experimental](https://valentincalomme.github.io/anyall/stability/) lists what is in it. The changes below are since 0.1.0rc0.
